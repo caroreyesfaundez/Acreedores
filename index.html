@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Ficha de consulta — Nómina de Acreedores</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root{
+    --paper:#f6f3ec;
+    --ink:#1f2a24;
+    --rule:#c9c0ac;
+    --accent:#7a3b2e;
+    --accent-soft:#e8d9c9;
+    --green:#3c5a45;
+    --mono: "Courier New", monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family: Georgia, 'Times New Roman', serif;
+    background:var(--paper);
+    color:var(--ink);
+    padding:32px 18px 80px;
+  }
+  .sheet{ max-width:700px; margin:0 auto; }
+  .letterhead{
+    border-bottom:3px double var(--ink);
+    padding-bottom:14px;
+    margin-bottom:22px;
+  }
+  .tag{
+    font-family: var(--mono);
+    font-size:11px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:var(--accent);
+  }
+  h1{ font-size:24px; margin:4px 0 2px; font-weight:600; }
+  .sub{ font-size:13px; color:#5a5346; font-style:italic; }
+
+  .search-box{
+    background:#fff;
+    border:1px solid var(--rule);
+    border-radius:2px;
+    padding:18px 20px;
+    margin-bottom:22px;
+  }
+  .field label{
+    font-family: var(--mono);
+    font-size:10px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:#7a7363;
+    display:block;
+    margin-bottom:4px;
+  }
+  .field input{
+    width:100%;
+    border:1px solid var(--rule);
+    padding:10px 12px;
+    font-size:15px;
+    font-family: Georgia, serif;
+    border-radius:2px;
+  }
+  .field input:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+  .hint{ font-size:12px; color:#7a7363; margin-top:8px; }
+
+  .sync-box{
+    background:#fff;
+    border:1px solid var(--rule);
+    border-radius:2px;
+    padding:14px 18px;
+    margin-bottom:22px;
+    font-size:13px;
+  }
+  .sync-box summary{
+    cursor:pointer;
+    font-family: var(--mono);
+    font-size:11px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:var(--accent);
+  }
+  .sync-row{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center; }
+  .sync-row input[type="text"]{
+    flex:1 1 280px;
+    border:1px solid var(--rule);
+    padding:8px 10px;
+    font-size:13px;
+    font-family: var(--mono);
+    border-radius:2px;
+  }
+  .sync-btn{
+    border:1px solid var(--ink);
+    background:var(--ink);
+    color:#fff;
+    padding:8px 14px;
+    font-size:12px;
+    border-radius:2px;
+    cursor:pointer;
+    font-family: Georgia, serif;
+  }
+  .sync-btn.secondary{ background:#fff; color:var(--ink); }
+  .sync-status{ font-size:12px; margin-top:8px; color:#7a7363; }
+  .sync-status.ok{ color:var(--green); }
+  .sync-status.err{ color:#8a3b2e; }
+
+  .results{ margin-top:10px; }
+  .match-list{
+    border:1px solid var(--rule);
+    border-radius:2px;
+    background:#fff;
+    margin-top:6px;
+    max-height:220px;
+    overflow-y:auto;
+  }
+  .match-item{
+    padding:9px 12px;
+    font-size:13px;
+    border-bottom:1px solid #ece6d8;
+    cursor:pointer;
+  }
+  .match-item:last-child{ border-bottom:none; }
+  .match-item:hover{ background:var(--accent-soft); }
+  .match-item .nombre{ font-weight:bold; }
+  .match-item .rut{ font-family:var(--mono); color:#7a7363; font-size:11px; }
+
+  .ficha{
+    background:#fff;
+    border:1px solid var(--rule);
+    border-radius:2px;
+    padding:20px 22px;
+    margin-top:18px;
+    display:none;
+  }
+  .ficha.show{ display:block; }
+  .ficha-title{
+    font-size:18px;
+    font-weight:bold;
+    border-bottom:1px solid var(--rule);
+    padding-bottom:10px;
+    margin-bottom:14px;
+  }
+  .ficha-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:9px 0;
+    border-bottom:1px dotted var(--rule);
+  }
+  .ficha-row:last-child{ border-bottom:none; }
+  .ficha-row .k{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:#7a7363;
+    min-width:90px;
+    flex-shrink:0;
+  }
+  .ficha-row .v{
+    flex:1;
+    font-size:14px;
+    word-break:break-word;
+  }
+  .copy-btn{
+    font-family: var(--mono);
+    font-size:11px;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    padding:6px 10px;
+    border-radius:2px;
+    border:1px solid var(--ink);
+    background:var(--ink);
+    color:var(--paper);
+    cursor:pointer;
+    flex-shrink:0;
+  }
+  .copy-btn:hover{ opacity:0.8; }
+  .copy-btn.copied{ background:var(--green); border-color:var(--green); }
+
+  .no-match{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--accent);
+    margin-top:10px;
+  }
+
+  .footer-note{
+    margin-top:28px;
+    font-size:11.5px;
+    color:#8a8270;
+    border-top:1px dashed var(--rule);
+    padding-top:10px;
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <div class="letterhead">
+    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAARUAAABJCAYAAAAT1bLaAAAAtGVYSWZJSSoACAAAAAYAEgEDAAEAAAABAAAAGgEFAAEAAABWAAAAGwEFAAEAAABeAAAAKAEDAAEAAAACAAAAEwIDAAEAAAABAAAAaYcEAAEAAABmAAAAAAAAAN+TBADoAwAA35MEAOgDAAAGAACQBwAEAAAAMDIxMAGRBwAEAAAAAQIDAACgBwAEAAAAMDEwMAGgAwABAAAA//8AAAKgBAABAAAAFQEAAAOgBAABAAAASQAAAAAAAAARnL+rAAAACXBIWXMAAC4jAAAuIwF4pT92AAAgAElEQVR4nO1dCZhU1ZW+VdUsDYggKmIwuCFuQL1uVqGlq6HXqtfddEM33dJVzSp0bBZjxGjinqgTHeMWomhcoKoV444Ixhg0y2RfJmY+58vEGE0yTpYZEyfJOMbpOefec9679fpV1asGJIF7vu//7qv37vbuu+fcc85dSghDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMmTIkCFDhgwZMlSQmre8LGo27hU1G/YgQjWb4Lp3j7xfLDXJvCCfTXtD1b27Ma+wBF5v3BvCZ01b9h2QemM+st4yX5l3GELAHvkbypf1GQypNsF89oSKzUO2AbQf1q26F/JQ7ZqzPSG+qj+0fXURqGFs2luwDN/327DHbT+4ri4ifda7UlpZF+pHg213p269sg+JaudbFmiPXqcd+N6A9sA6Vau6Ou1WMF+/dlf9raj2PuIIG8hKZkQUkVKhBSF+gKCEjVt10a5QWSoTgbRhmVcy7cBCpGS+ofLuvkjzln2hwda3icrCfDA/VYaqM5crr1PpCMaJXbRLBBVmzAyxnl1cXwF5hKC8wIyCZanyM04eCGxn//h7feMHhWpfLiPYN8P3cdor5X73Yr45Ui0wPre9W5/i89EJ2yPqfMti2kGLn1RAwYSE366su0/1cy1+Ue3sSSffs3fw73lYE0pc+ggRwATAKPyNjJWPWFNApiUGdzo5NPgowEmAc+HeVMAkyPNoK5VmRoV0z0SQCaoDaEWqrD2yrDKtLMJYwCmAaYCzACcChlnZnSZclpJl5i2rYfMLouLCJ0R5SnbAYwFHKYGbDmH6ICOTI1SSmaGQFusyXHZwjdEwn2YScnB/DJV1LMQNhqSD8fB7AmCkHAh6nytYPywX25+Ybyi1V4nOhEHJ6TupzBDKpxR/o9AaLGn9sZTyxPccF7B9MN5xgBHyfUjI8jeBe2HMKxq0vZNOOA7C4wAnSCShfxUhxI84QjWQGvxkwF/g+uPE+OFcTIT3WfMg4PVI0A5WwAd7Hq5/D+gHZuzHUF1n/hvwNRAsG6GcMaRNyHxAw8nJsFpZYSWUZBr8uFvg+ptYZ8hHlZPMcHlvwsjSB2GdM8KA5sICrXnLS7naQtcY9sL169iZaDQPq7T5BQuaYZS+kurTJDsgmIFaHIHmGV2/QnX+K+D/8gHaj6/7KfwPatsbqZOXFPzeSjMKS+GfynwG6wjhpVElDCKF0nvaK0wjt0V1SiIzK210cKYBCBUeNDog7/cg/LP2voXa5j3ZHqnM9Xp7oBlLfXwShH+MqvzeL5SnBuzL7wHewjIg/TLKv6j2OmIIPmKYzJTTiAmuZyau8VFjm1mVxI7JDJhMr4Dwd/Tx/x1wP9zrgbAV0BJVz28BvCLLQOGVTK91TZUM2s8DymoC5qdRNaJGrzQy7NWa8PgJCBbMtxuwGPJbCnE2Q/g4d0bI+/vQ4c6zlBYVwrLKcgiHGmB0Ngcg35eonD2uqpwOFRqF4T24rtVR1RnbUBCCFuF0QOXL4FF0L7bNZYCPAi7JjzSGH6O4EKbfJqFSRwIvnLNiRKCBhui7fRjS/ZHa8VcgdMeodnkpsGla0+sI0JmUz1pqq0gQrcm3/XododIdle2fvhPq2wvhpQHa52IIrwDMJ6YPqTZ+jgeK0YCN1IZB2hqB5W6A7/gp1R/Sb0N9TrWUi2DQZvxhTdUbn5MaAHSqU2nEv9YRKhuzO4YUKKk+d6RLplHt7SON5MfQ6PGoq7lk265si6Yy5RB+iTrhdn7mFSpYFjJKVGooMi2q+t+hdE9BGktqLZpPxVMmmGDpdZD+HUqzWcVNy/r5mXf4vppt/hKlQ3yGBKDs8PlGYRy9SAAtorRLLaWpOEIFzTk2f1Bj8fqgckHzTWH+G0joYacXlT1PFxw1m2Sb4jvIfG6So24ys4bqicwmtYygznRNK5thqb6zmuoW8fadoMTtB32xi+o1zUoVbh/qw7oJHhpg/mTlkztPKl/TWuW9L1hKG64lkzhSs2H3oN7xsCe3Y6RPU2ph+lpizLDXZiQHHzlHJXPuIUF0E43uUguoWPdkePaqRyOoTsegs5PPBcvRBc41gBv4w3mFiuoIaVW3ZPpYKO816mRdlus4C6GdTA5ZCbyOukIP4xwDeIHSXkbpfE0Zac+79fsuxP03Enz9UgtS90tU2n052nNvhMpdpKcD4eHL9NT+2D5Y7wHgZ+jzgryG0bs30/s8yk7JWAA/hmMGqBH7z5DPzqgS6t+C329a0kRM53Qq56g7aSppfNc19Dvip3kGzNMrVM63lKk21K99BrSThHKu8/el2TzHJxcN0t7yd3oY9ZerqC6Xk2CPBDGFj1gKKlR034byzqdvIw3lCk2al3Dn1kc7TIuaQVl3hkZ7fcT1n7kAYeTOTJBQgDBOQkYyIgowjKd/XLyu7JHOY2SgEm3E2StH02QmwR3fW6ZHqHwf8KoUhsnMz0hAnEXCSnYqvxmhnEJlg79Q4Q7vB3KCKw0l6ZiAqHr/Fa5/Ct+olOoDQnxnwU6OQp40nk3EJHPpXVtoFJa+glhA38rBEiqkKXZR+80jDSrMM3n+eI6Q3/Gfq72dtna1kxKqR4Nqm/QTPJgpp/2+Qb3fEUFBhQo7+KjR5xGTP65GOqm1hApJbylc3I+HTr4QCpqYZ8pWqukp0G4UM610RglNU6j0CJOBZWn+GCUEcZYIHci/BIwg5smyib2aCuANup5GdXgV8hlOjOnrXylWqBQi1g7pHbBNfkR1OYcZOJ/z2W0Pafows/wK0r3Mg4FinjQKzh8SAweagv+ANJV59K0K+ov2l2IXOUsJ2K+Djt13Ab+Qs6I0qO7P7NYRQYGFCjAcjog0a7CbtJRTSHrLPJouzd+xmZwFd727/R2mrg2MHxdnYH4OzCSZFTWQQgzklkOCJZkpIQ2nm+q93lJ5Zc1S6EIF4n3XQpMryVpYupM6eR/FwXU5ovHSfZ66H1ihQmtmmHnvI42ig0bRkiACReYD2odqgwy/R5zyHEbhWhooFpFgKTiDc7gJFTK52UQMk7aKdZjuCHXs58bsyU9BhUq16+k/hWY1tjNjxjT79UAQMBKPFNXEmBdTRy/xMnEhwhEXtJ4QOYpRQ/kt1Pt7Fjk+df9BlqaSlJrKa2RDl9D9m8k5ejF1/AFMfaCECqrXuK4G35kE9zrq4LfQu0RQ8wgiUNjpTe/wz/CN/9VyHdrMRNg2/2UpJ7q8j+Xno4MpVOAds4QK9rMqaf7s9ccmWhVewPzJR1IrVGtZ8B3uofKXR6nvHeh+fthScPNnT4R8E8toas1Ghit2bQNSMy2cw4VvXqlPDMBC5Qb6sJPlaNWza1BTeJXSP5MmX076QdJWJkbVrJOTp4/58xpPZUddP9A+EhYxP23B8Vvsh1DRp9KjyhE7h9rhZW1RXyiIc5brRGlqlKaTXmUp30CkYv2TcN9p7yupnHJ833IYrfOZQQdVqKQcoTKftIQSuSQgH1ISgc03JuWHe1oX4DwjdhtrLUHb2pAoyqfCTHlTVKnJktGh8xSllnpGzdCAkV4xNo+ez0Fn+R0w0nCpVQxy+TetIi0hobjBUkJloZXKXsDkK1SU2eSYINBpj7eUb+YPULcTaQpaziZVrHtSCsT9ESpN2rS98nekx0GZv4Hfb8P1eBJkYdRSgqjh5GDn9nwR6w75lSLz8bQ6+pbo+XjlzE5naPo9nG9l9cF01MK36iLhX84zXNq3yYazdN6dDg662tVdYZzmpQCzqH98XS3rl3mGBjtFfkRSET4Vmn3I7IDnfwIcr5hyb1HaQ5XrDHOgO3jdZe7yY/5Iquu8l2M/9pTg1DZ1wFYSiu0kFAsKFV7bYjlmUHq+WpiV+Yblro3gOPslVDyOWbx+QTFsZoHyZw00ufJRZc8uFk68QO0KanNnPQo54UkrSn+O4p1G8cK5hNfB01Tk4JUireonEH5bmqypjD+SzjX6QD5Eg0XBfumsu5ImT5qd+W9B2e/A9QRqt0ArqQ1pVIz5Q0yJjkpsdFw7UtSqQjVq9vEmwC24pB+uR8p8enfT6sc9zowE4MdQ1g9onYKztH1Q7+ku/+Y1Hh1qTUYQTUVpVKSJsH/lIsrnTlaRScBwOUULlcZLHccyT6veRGVsYqFWVoRAaVKjMDnX049E1ZJzORjMX/ek893k9D074ZPpKbT2iFX/SC7V/6BpKqodU/TuX4X2wMWOz8L1rnyANns2qrZwBBIqnnVXeL1HfrNUuoqXSJQH3PNlSKOihUoqczt97JNp42Fg84e0EO6IvKjsaNkJNuxxhIq2tuQrltzHkx4i1fUCjsN8VNnzDNef7eV6K7D5k3Gmj2OaJmHhdgSVVzd3Qmw3lSZdlFDRViuzXb9UqeFgilAdsIzKAhs9dYI6s9NxMtVzKzHsUOlgB+2tihYMWmrx1xBq96cs3BuTTB9HzviQn4/iA3HUJtXMi8Vmjh98TKJC5oorwNMRyuN6aqNL6PupmZ4iJwYMiWJmf3ZHSB1kpqy0UrzxMNjI6REqdwNw78po6gRSqNDeImJMqQX0y92+8sPjdPIgznmBDqQYXtb/Dqr/FBIq7ka/PEKFZ4mqN2b5fIZAm/xIjW6ZqGq39NBizR/Hz5R0tJwpVEdcfDfc0mZpijkzhVaPYto7qB3H6wzqPSrAvU6fbWmmEvob0JHppYPnU0nrjtoKt61l38kJ7ItyhqjAznd0hKPGh85fet8mVVb6UTp2IZRrcaOhAFSEpsIbCKdRB9WmNgMeC7BBEyrJzLao3DGaHo2jZzUJFaSYO1vRpspKL+fOWuhIBi95HcPwXsior/NqXf1MjCBCRTs6gOt4Kjz/X0stlButpQ8sVGo0QRVV60ZeJYY6k8qnFbzBhDe1IQu+E6AOf4Lviu+CGhVu5FwLIQoAL9ZG8X4ys0Y6yFO4SC49ykrx+qB93nofTPPHmVKmGZ28K2qrA04l+3w/1OLep8V/I2hgKDidbigPFbOi1t2IJR1if9CYqODuXZlHQKGCzl8SWHjWCDqFv86bAYsZQXBNS5nqJCXk/FtI296vs1K8wGuft355hQqStlqXTZUEMcDT2tEJ1Za2oTCfUEFmibqLrtI067GERuyiHLNI5EuJ0HaKT8rjDZKZX8M17kr+I+1OHgD5PZLpd+S3TWbeonqsizqCItuk+Htc/JYtwNN4nsxPSPifGzX7eg4MFaGp6NJ9GX3wG6PsQMRDkHryLw6qUszDHXEbdeTRUY9jjUYTLus62gLfSr+HBFkzwIzPDkhK+z0alU5SHfWZQsv0fYWKyv9lNhfYqXolMeE1JBDrVGfNLVSQ+WM9fMiVrONmbldmTnXWzL6C76sTlMXORzxw6z9RKMM1nmGDBw0VOpwI4+BhRzj78RpuqqR1INKhm9VeH6BQqSly6UIuQg2EhQoMVA9ZynTtoHoXLcAN+VBQoYIMUJZyD1ay5AY9OoSIFoHh1Fxlj7/aiIxRlq123kMj4mgrOfBsClbfcXbIwr0Xqcy7UbWZDvewoGAJ+a2epKMt+diECB8XAO9zs2J6tTrXKryhMK9QQXKPZXSOdHzacv0AM/JpKtoWAm6PBRT/RV4fgdoLzjgVS9oCvPWUZ4LawHP0ZjasVPaRopZcxSs3YbZaqYFL9/MJlcEuFsslVKr2U1PR9p3x7F0vCZSbaYGhfJfBtLchDw3i6AMe+XHq7k2dcRB4Ti12asy3miBnIdwt5Tyzg+dT/AXXBtB0cbbWgGebuAvAyqmc38A1b6QjVRX9LE/LA7YrIaQpVNQenLNyIY9PU/qH3b08A3eaFitU3E16tLQbBCSUh5v1cLFaD5Wp1sNoRx9ofh5mSmxLNDtwmTw7U4fQojr0JThtqaMmC8+hCSm/EZl8mPfPo7gJkt6JHJnyQO+ajc4hznxwuERMnf9LK4jRnyI1nW+xMzfLB6ULFbVuZy39Hlqo3ircG8H9X7jEXlun5F1R6zhqc+Xn3x6uv0W1SdaAVhHl6WpyzFpyR3smXFa4vSPUdsaRm4uqXQfsaZZywF5Lo+4AoeIcIOx8nDRuKPwpffxt8HEmOiO3y5zew4VwNuMK+qjfw7NckflrNw00L5T54nYEwP+ostIfjaozTN0ZC/2QHvc+HnPIhy31aaaQ7xJ3XiPDQgXKeI2uQzU5DjluppkErcOWWWo9yJ+oXDp6cG9EL4c6Mpf3NRo1p2a1W0DQOhRud67HUjLH5MFJZSB8g2/4zDI/P0mLBStpWl8/FlM7pMk968bK1nZyw5lxcldL++z9sQb0pwDtoQ7wcrUvTYCj0P49PHsD4pU6q3ADlpEd3/hefGlh724WKnzy2zX8EfyWOittpU92UmroowD3RvmIx2TmCepcqF1Mht+nR9WMkQ0fYqsll7fLuI9BePyMFQ+DyvlEqG7z8wPKIvtXnNX5AJeFa2P41Dgc1bdCh7ShA00loXgGYA6U9xGI91Vc5wFlvg/YyJ2Y15H4vlvvs/oZtd+21CFNUlNZmGfhnbZlnrcCdFvK+adW7uL5r73PRvRyrJRadwLhrfQ+91rqOIP5UXXOSRDgniA8KjNqeU7co/r/1qIZDdDiilr5vGD90yz0UIt6H97hGXmWiHZ2ceyiZx1Nhb4paoT4LeYFrPs8yPMozBfbROb5EWfmrysqHczSpJoeNM+oao8ZllozxMc6ON8Hrrn/4Il5eDB7BdUlUHtH1V6kM7idg24HOOxp5cqVoqOjQyxdulTM67ozPH3F48A42yfLxVZJ3NuzU8xavjWSsJvFkiVLZFxEW1ubSNi2iDe2iOsnCTG7657IjDW7hdW9E0ebcsCDgN9TPn54x8LzY5Pp88u6HxFlKx8TsbUPyc7esqRN5t/e3i6WLVsm65awG0Wsqko0vNIvzu7YFomm0E8iFyzVAnYD/pKnLNxhfD1ggtxlmnoQVOB0qHz1M6Ki7ZPyPfR3w+t5a3aK8q4vCDoj5l8Ab6m0O0LzUttknbB+GD+7nrZY2NojZi6/W5y+dFt4ujrm8laqRyfmMbP74Uhra6toaWmBcr4YojJASKb/L887BMWvAaVlXQ9w3Rvp/uX0O3J+2xWipa0rq/56qGNxxxoxt+tOEe3aEaH0d1J+c1V7ZMJ1TZ200VI+n7cfdV/A7VO3uFvMXPEwl7l6P/J8DxfuqXx2hPD9Kc+GA9DWiOf4HKFi/4HgsKTu7m5hAxMwmuoqRGxxj1hwZX/J9O5HYzPX7jlpwdLLRHPNTGEnEjJOAsIEXUvgNQCFS/dsIW6dKMScztuBqbaKsvX/NGJqauf045q2tpbGb+9BHNN4V9uZF6TLomv2jkbGmw3xrgWhtHOMEA2NbaK1ZbFTFoPLTMTjYtHCKhGrbRIN9/WLtqgQs1L3A/PfJ6C+46Z2pedMT8rt6b2A9SB0EtOSfWeWX/xGqCz5oJix/B4xZ+Mr4ZWQrr6pXcQb6geUxWiunSvs+oXi/LbLUXjNAMyZ23GzaImdIRoT9dltoNWT26QiVivs/n5xTvN1omzdV0Br6Vs0PfXI8bMuuEO8/uFRTtyVM4Q4r+NGUbZ613CIA6N1XxUgBlgwCMSmdaVnzr/8vVD3VCG/wfRUH2iHfbVlq54YObvzNvHuWeNEfUOD7zsPeA9CTW29aNjWL6a13SEmLb137DnLt9dDnh/Gdq+6ul9UxSpF/cPwvP0ucfYF20dPT2UWKhMpMFCYQJq+0WXJh8Ss9S+J+ro6MetC/IuO7SgcTwDU6GmAiYOgCoUc5DlkxroXxfz2q8Tszs+Gylc9hQJmHD1nxIoE5r8I8jl31uafitiSzaLpsm8eapY+tIQaitZxRgOOA2YYl7CbxsVrF4y9d4Ioaas4fmTcbj4G7o8FHIPxoMOFIYxAOAbCsQAMxyQwTCSOBo3i6PqmjrF1zcuPaVpwxogvCRGOA3Pp6J80SiyeM3pYbXPy6NrmLkjTNBLSjoQ8RkJeIyBvB/C7VMPwBKG+rnYYCLLhi1ouHBGzu0v7gVlmf7JfTL/kHTF14xti+uZfiXM3/EIsuArKrJgciS25eHj14lVDQZCUQHoJOx8SCYna+sSQCshj7mXvitr44iF8P29aQEM8XhKrnF9S09g5NB6zSso2vS7650wUixpah8Qb6rRy4iUNja1Dls4tjZy35W0xDeo+bRNg4+sqLAJTN/xMzLv8PVG3aD7k21CyKLFsSM1d/aJsw6siVSbC8F2GxOtrcr17hL6rA+c3hPU1scjsWHMJfr8Jy3eJ86/sFzF7RSReGwuDsA/X1VSFK2paIw3fAkG6co+YvuZ5EZUAwQCIrtqtAUxEiadFdOVTEtO6HxOzL/mlqGzdHGqumSUF8+KF54JQ/0SoHDTgMtCAFR4m9LmQRzMwdhC2S8zs3i4q2q8UrQsmyYEP2kBcMgUGvgtuEzOS94sZIBgV7hUzATOWb9NwD+BuiZnLP69hq4M5F9wuEjXnieaWJYeapQ89oWqrCZXzAZ3QeZbCx2yDENDcAQJiGf1eBlgCcVYAvgPYDWgFtECna2XgPRkvkViCIaRvq6tvaD9vXsWyWbPPk5h73vxl1TW1kF9jO5bD5dkK7QjIq52vAcs0dOhIYJhIYL07oZzltXUNXXX1cUSSUd+QSMLz5RDvAggl7ABw4kK6+gaVjzcPqGfBPCjNckxfV1/v1CN3nHgg1PtAe18n37q6+uV8j9vK9ofbrolEh+c3fv9lDfX1y85fUNkBmgu2CbY9fkMX8Xj7ourqdqhHZ0Pc7vDBMj/EZdjYDoJ4qdt3FOB3azxhL4knmtriiUYN+LtpaR4sUWjEfBZDPosxpOtmDOF5q4YWL4AHGIsZ8YQCZLG4IdEE95qaMD9opwVtYP4iX61Zs+ZQs/ehIXxx6RfJof7nUIuvAvTDdT+EnaQ9jJdaTgBAmiz4xDkeAc8k+FoPveC4XvjF9UtXKF6+sg9U/MEgYPuM13ACxGF8CDAB7uk4EYHPIJwI4HAi3DsJMAmuT6J7J3lwMuAUjEPxTgGcCphEzxinUIjPTgecRtenQboz6LcOjHM6PDudniMmw/Vk7TdiCuBMHfD8LAjPIZzlwdkEfDYNMBWvIc25EE6n3+fCbwynYgiYBojS82kUlmEI9y0A1kHyE/rXjmhatWoVO+lCOuCeBAieUEKp+yhYrgL0E1CLKKVOGkioFIsCAmhAPO+9A12Pg/GOB7quAcoYZ6MJCaYu3T8WQgY+R5N2lI0mLZizFB5F5tAYLQ8GCq8R9JzjDwEM9Yl7DN3DOCEyb8eQqRui9BxPxzh4jn2tlJ6PTaBJ7oYYZwQB6z4ygeY0mOpUL0w/VjfZE8qcx9/Yr4fCb3QBlNJvzOMYfn8CpsM64nsdTXURVCa3mXTWr169+lCz9d8+sUZDwmV9AlVUzXFr+zj3bB/HX764+j3dGew4aQPk75c+XxovCsUP+rwY7W9/0hT7vhrD3K0xkBeoOTwI+CzgNgrvAFwCGJYj38mAfwB8gXA7YG6eOiFz9lLc+wD3AtZpg5cf0PRek6dPbAQ8RHX9HGAr4GaIEyvQPmjibYPnXPdLuW180jTDvXsg/Dxhg638jDIuTnwYCkjsf8n1YVDoeKci/eA3ZVkoHqqSiCBpgubP8Ts7OwPlz1PGiHzTr/vzzt64hdJ5n+eKr5m4JRSi2fozW/mwhMbIEfpdj0xmq9EXTRA0a06G8OOAh7XvzunQl/ZlG30VytxBc6gKsAvSfZTihAmYP5pieyC82lZmykQyZa4lAcZCh4G/hwOesZUvr1SLw3ljuB0QJ/PtDBJ0VfA7TcKF20FP9wDgLluZMhMpDdb5BXp3jDeEwm7AI7YytU6wlSm3BVBDPGD+S7kYQv+L1lEj0IHD/BtnkQz9bZMmWCIkMNA3cJ9nBGemRya5KscAgqP0Au03+iCeh7ijcmgBTwAaPfk/auOEgH989A3JeLhWiAWdrZzaFwLWAZIsBFlI0Ht8DoVfDm34syQsdCFxE+ATOeqBwmgXmU+CTLOMrUxEXw0RecGQoSOGwM7n0bzBVmYKM9oiryYBqAVcz4zrCdGsqdKYFk2NBF0PtV3tghkXnaKPagzeANd3U3qME2ppaeE0XL5cFIgEgiVEcdFEYqfvA3a2psLh56k8rm/IdrUvLOtJW/lJ8Dk6hr+oCYewVpehdO8zgC6Kgz6XneiTIUGC8XkqXuZhBldDRwytWLFCNxFQ1Z9LTFNJQoKZJEwMh0LlU8yMPFrT/bs0RhoF93fYam2RYwYjOE9K90BCzcTgvU9D2MSMzz4IdG56tQUUKJR+pq38I/wM/SVzNGGoC5UzWdCgYNK0MwxvBNTTdTc822Jr5p9WF11ju0Urt8dWmtcUT13DqFUZMnTEEM7eUefHKdT7PaM7OjbZd8DMNw/wA8CdwFjowERmRV/Km7Zaq8TMdCLnh8yrM1ZXV5dobGzk/FCbqbBd7aiChIazGVFbMzXDVv4T3ceDwsDWyo3brrbFGkmWUMF3pncXNPuDzzfbrqMXHaxrWShgPL29SBhhe93taa8Oags0ha7WhVgymfwgP6shQ4eGcLmAxlToP+ika9Y20Pn4MTvb11BNIzQ6dtHHIaeDIUQH7A5ttD8W7m0nbQaFiNQ4eMQHTYH9ESiYLEpzs600HsnMHJe1G2LWiZoAwenq7Zpvg7UPrMcJnI9XqEA9/IQKLodopfQoUDaxYMJ6I6HvsLm5mQXIfDtbk+P7+BtnyFKAr9jKQS3rYUwgQ4c9acyKU8HfIN/EP0J4OwBDNE1eJsZjpkGmv5Y1EI3BEThLco/2G6dgZ7KgYqZHLUQTCo9rAgt9FOyvGcoaDpeF/hbABK3clYAfAj4N91DjuQPCG2ylSa3mWS2vUMF3wXzJwcrvtZNmsdikYq1NpkftCgnSDaX7OLW8QRdc7AfS3rEqsSMAAAL5SURBVB/ze4afG2etocOaaG8Xj9KdxJi4UGsSaQOT6DcKl1ZNiKAv4Tr6zTMs7B85FUJmRp5+fsQjeHTgOpcNmoaBps3ztlrJ6rd+CQXWSZpQQY2kPKFWC/Pq3fHwG1ey9nm0l60QTvHMaDFw1oinq7lNcAq6RS+fBZytTDucVh7H7eDJL6KVk+HZLyNUDB3W5Nnb1QeYojOhxnjTiXn5NwqKG3iE1uKiQ/ZB0h541Mb7VwLSJKxYOIwjJr5XY1pmzNmAr9pqTYk+6qMDF2doeHoafSd3cHqfqWI0TWytTCyLZ39Ys8DVu5cDHrPVylfdXDqBBNwqmzQpyrsCwhdtMtPo3ig72zfEwGnqW+g6ZISKocOacIuFJjRu1IREiKZq9WlcZIyzbddZ+mViIjQpthJQcPTk0ARQE8L1J+j4fYCmazdp8bgu7HzFGRQ0nVDLuY/yxrJO1xj5Gls5jWU6dKCirwQdwPQcnzlmGuAWwJNkQmHeD5Awvcx2TSTvgjlcqn8rYCfVB306D0H6cm3qmN9hlq3W+KCmhrNgOxJq2tlZjGd8KoYOa9I0lVJNq3AcqfpZOvAc/RulzEjkoEUzZCLhQ3oeHq0hpF2jjwFnk4Z5BYpmWuiMitoCbg4cr93jxWzOgjp9dsZzBtBI7Rr3D/GGSMSJmjApVA9cvzKZ0mSZOB5hhMDNl7hi93hNwIb0OhoydFiSx/wZwJxImiPXERJeU4NBszsR7xYAXQPxIMLbN3gEx5DShD1M7WhRutDia1xro5PfuhbvO2jvHPGu/tbqEfJoIyxApNmHceRpfq5fSZ8B4veQAuWIPe7A0JFD2Mm9+5S8HR930/KeKc9eqBBchzBk4PS0H/FxpATe3T5AEORIE9LT+O198isX6+3d80X7s5z6Yp6FzJFc9fCWyzv5/eIak8eQIUOGDBkyZMiQIUOGDBkyZMiQIUOGDBkyZMiQIUOGDBkyZMiQIUOGDBkyZMiQIUOGDBkyZMiQIUOGDBky9HdB/w8KbAF7/HiIdgAAALRlWElmSUkqAAgAAAAGABIBAwABAAAAAQAAABoBBQABAAAAVgAAABsBBQABAAAAXgAAACgBAwABAAAAAgAAABMCAwABAAAAAQAAAGmHBAABAAAAZgAAAAAAAADfkwQA6AMAAN+TBADoAwAABgAAkAcABAAAADAyMTABkQcABAAAAAECAwAAoAcABAAAADAxMDABoAMAAQAAAP//AAACoAQAAQAAABUBAAADoAQAAQAAAEkAAAAAAAAAEZy/qwAAAABJRU5ErkJggg==" alt="IGonzalez Abogados" style="height:42px; margin-bottom:10px; display:block;">
+    <h1>Ficha de consulta de acreedores</h1>
+    <div class="sub" id="subtitulo">105 registros cargados — busca por RUT o por nombre</div>
+  </div>
+
+  <div style="text-align:right; margin-bottom:6px;">
+    <a href="#" id="adminToggle" style="font-size:11px; color:#bdb6a6; text-decoration:none;">⚙</a>
+  </div>
+  <details class="sync-box" id="syncBox" style="display:none;">
+    <summary>Sincronizar con Google Sheets compartido (solo administrador)</summary>
+    <div class="hint" style="margin-top:10px;">
+      1) Sube el Excel a Google Drive y ábrelo como Google Sheets. 2) Archivo → Compartir → Publicar en la web → formato CSV → copia el enlace. 3) Pégalo aquí abajo.
+    </div>
+    <div class="sync-row">
+      <input type="text" id="sheetUrl" placeholder="Pega aquí el enlace CSV publicado de Google Sheets">
+      <button class="sync-btn" id="syncBtn">Cargar / actualizar</button>
+      <button class="sync-btn secondary" id="syncResetBtn">Usar datos originales</button>
+    </div>
+    <div class="sync-status" id="syncStatus"></div>
+  </details>
+
+  <div class="search-box">
+    <div class="field">
+      <label for="busqueda">RUT o nombre del acreedor</label>
+      <input id="busqueda" placeholder="Ej: 97.004.000-5 o Banco Falabella" autocomplete="off">
+    </div>
+    <div class="hint">Escribe al menos 3 caracteres. Si hay varias coincidencias, elige de la lista.</div>
+    <div class="results">
+      <div id="match-list" class="match-list" style="display:none;"></div>
+      <div id="no-match" class="no-match" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div id="ficha" class="ficha">
+    <div class="ficha-title" id="f-nombre"></div>
+    <div class="ficha-row"><div class="k">RUT</div><div class="v" id="f-rut"></div><button class="copy-btn" data-copy="f-rut">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Dirección</div><div class="v" id="f-direccion"></div><button class="copy-btn" data-copy="f-direccion">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Comuna</div><div class="v" id="f-comuna"></div><button class="copy-btn" data-copy="f-comuna">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Correo</div><div class="v" id="f-correo"></div><button class="copy-btn" data-copy="f-correo">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Teléfono</div><div class="v" id="f-telefono"></div><button class="copy-btn" data-copy="f-telefono">Copiar</button></div>
+
+    <div class="ficha-title" style="margin-top:18px;">Representante</div>
+    <div class="ficha-row"><div class="k">Nombres</div><div class="v" id="f-rep-nombres"></div><button class="copy-btn" data-copy="f-rep-nombres">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Ap. paterno</div><div class="v" id="f-rep-paterno"></div><button class="copy-btn" data-copy="f-rep-paterno">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Ap. materno</div><div class="v" id="f-rep-materno"></div><button class="copy-btn" data-copy="f-rep-materno">Copiar</button></div>
+    <div class="ficha-row"><div class="k">RUT</div><div class="v" id="f-rep-rut"></div><button class="copy-btn" data-copy="f-rep-rut">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Dirección</div><div class="v" id="f-rep-direccion"></div><button class="copy-btn" data-copy="f-rep-direccion">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Comuna</div><div class="v" id="f-rep-comuna"></div><button class="copy-btn" data-copy="f-rep-comuna">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Correo</div><div class="v" id="f-rep-correo"></div><button class="copy-btn" data-copy="f-rep-correo">Copiar</button></div>
+    <div class="ficha-row"><div class="k">Teléfono</div><div class="v" id="f-rep-telefono"></div><button class="copy-btn" data-copy="f-rep-telefono">Copiar</button></div>
+    <div class="hint" id="f-rep-heredado" style="margin-top:8px;"></div>
+  </div>
+
+  <div class="footer-note">
+    Cómo usarla: busca el acreedor, haz clic en "Copiar" junto al campo que necesites, y pega (Ctrl+V o ⌘V) directamente en el campo correspondiente del formulario web de nominación de liquidador.
+  </div>
+
+  <div style="text-align:center; margin-top:18px; font-size:10px; color:#c9c0ac; letter-spacing:0.3px;">
+    Desarrollado por Trainning 2
+  </div>
+
+</div>
+
+<script>
+const DATA_ORIGINAL = [{"rut": "97.004.000-5", "nombre": "Banco de Chile", "direccion": "AHUMADA 251", "comuna": "Santiago", "correo": "riesgoconcursal@bancochile.cl", "telefono": "56224683160", "rep_nombre_completo": "Eduardo Alberto Ebensperger Orrego", "rep_nombres": "Eduardo Alberto", "rep_ap_paterno": "Ebensperger", "rep_ap_materno": "Orrego", "rep_rut": "9.851.837-1", "rep_direccion": "AHUMADA 251", "rep_correo": "riesgoconcursal@bancochile.cl", "rep_telefono": "56224683160"}, {"rut": "97.023.000-9", "nombre": "Banco Itaú Chile", "direccion": "Avda. Presidente Riesco 5537", "comuna": "Las Condes", "correo": "casillaconcursal@itau.cl", "telefono": "56226860809", "rep_nombre_completo": "Gabriel Amado de Moura", "rep_nombres": "Gabriel", "rep_ap_paterno": "Amado", "rep_ap_materno": "de Moura", "rep_rut": "25.345.916-6", "rep_direccion": "Avda. Presidente Riesco 5537", "rep_correo": "casillaconcursal@itau.cl", "rep_telefono": "56226860809"}, {"rut": "97.018.000-1", "nombre": "Banco Scotiabank", "direccion": "AVENIDA COSTANERA SUR 2710", "comuna": "Las Condes", "correo": "eduardo.furche@scotiabank.cl", "telefono": "56226926000", "rep_nombre_completo": "Diego Patricio Masola", "rep_nombres": "Diego", "rep_ap_paterno": "Patricio", "rep_ap_materno": "Masola", "rep_rut": "27.550.890-K", "rep_direccion": "AVENIDA COSTANERA SUR 2710", "rep_correo": "eduardo.furche@scotiabank.cl", "rep_telefono": "56226926000"}, {"rut": "99.500.840-8", "nombre": "CAT ADMINISTRADORA DE TARJETAS S.A", "direccion": "Av. Pdte. Kennedy 9001", "comuna": "Las Condes", "correo": "ignacio.reyesmiranda@cencosud.cl", "telefono": "600 300 0000", "rep_nombre_completo": "Luis Alberto Aubele Ramirez", "rep_nombres": "Luis Alberto", "rep_ap_paterno": "Aubele", "rep_ap_materno": "Ramirez", "rep_rut": "6.434.569-9", "rep_direccion": "Av. Pdte. Kennedy 9001", "rep_correo": "ignacio.reyesmiranda@cencosud.cl", "rep_telefono": "600 300 0000"}, {"rut": "76.086.272-K", "nombre": "Unicard S.A", "direccion": "Av. La Dehesa N°181, oficina 905, Torre 1°", "comuna": "Lo Barnechea", "correo": "notificaciones@smu.cl servicioalcliente@unipay.cl", "telefono": "22-8188567", "rep_nombre_completo": "Inguer Pérez Borroto", "rep_nombres": "Inguer", "rep_ap_paterno": "Pérez", "rep_ap_materno": "Borroto", "rep_rut": "14.652.655-1", "rep_direccion": "Av. La Dehesa N°181, oficina 905, Torre 1°", "rep_correo": "notificaciones@smu.cl servicioalcliente@unipay.cl", "rep_telefono": "22-8188567"}, {"rut": "83.187.800-2", "nombre": "CAR S.A. – Tarjeta Ripley", "direccion": "Avenida Alonso de Córdova N° 5320, piso 10", "comuna": "Las Condes", "correo": "notificasir@bancoripley.cl", "telefono": "600 6000 202", "rep_nombre_completo": "ALEJANDRO JOSE SUBELMAN ALCALAY", "rep_nombres": "ALEJANDRO JOSE", "rep_ap_paterno": "SUBELMAN", "rep_ap_materno": "ALCALAY", "rep_rut": "10.030.948-3", "rep_direccion": "Avenida Alonso de Córdova N° 5320, piso 10", "rep_correo": "notificasir@bancoripley.cl", "rep_telefono": "600 6000 202"}, {"rut": "77.085.380-K", "nombre": "(PRESTO LIDER) Servicios Financieros y Administración de Créditos Comerciales S.A.", "direccion": "Avenida del Valle 737", "comuna": "Huechuraba", "correo": "notificaciones@bci.cl", "telefono": "22 3455996", "rep_nombre_completo": "Michel Awad Bahna", "rep_nombres": "Michel", "rep_ap_paterno": "Awad", "rep_ap_materno": "Bahna", "rep_rut": "7.774.580-7", "rep_direccion": "Avenida del Valle 737", "rep_correo": "notificaciones@bci.cl", "rep_telefono": "22 3455996"}, {"rut": "96.522.900-0", "nombre": "CRÉDITOS, ORGANIZACIÓN Y FINANZAS S.A. - COFISA S.A.(ABCDIN-ADRetail)", "direccion": "AVDA. NUEVA DE LYON 72, PISO 6", "comuna": "Providencia", "correo": "contacto@abcdin.cl", "telefono": "228983200", "rep_nombre_completo": "GONZALO PATRICIO CEBALLOS GUZMAN", "rep_nombres": "GONZALO PATRICIO", "rep_ap_paterno": "CEBALLOS", "rep_ap_materno": "GUZMAN", "rep_rut": "12.182.586-4", "rep_direccion": "AVDA. NUEVA DE LYON 72, PISO 6", "rep_correo": "contacto@abcdin.cl", "rep_telefono": "228983200"}, {"rut": "90.743.000-6", "nombre": "PROMOTORA CMR FALABELLA S.A.", "direccion": "Moneda 970, piso 18", "comuna": "Santiago", "correo": "insolvencia@falabella.cl", "telefono": "600 390 6000", "rep_nombre_completo": "Alejandro Arze Safian", "rep_nombres": "Alejandro", "rep_ap_paterno": "Arze", "rep_ap_materno": "Safian", "rep_rut": "12.232.048-0", "rep_direccion": "Moneda 970, piso 18", "rep_correo": "insolvencia@falabella.cl", "rep_telefono": "600 390 6000"}, {"rut": "96.776.000-5", "nombre": "SOLVENTA TARJETAS S.A", "direccion": "Av. El Salto 4875, Piso 5", "comuna": "Huechuraba", "correo": "felipe.ganderats@cruzverde.cl", "telefono": "227821000", "rep_nombre_completo": "Carolina Pérez Echeverría", "rep_nombres": "Carolina", "rep_ap_paterno": "Pérez", "rep_ap_materno": "Echeverría", "rep_rut": "9.405.623-3", "rep_direccion": "Av. El Salto 4875, Piso 5", "rep_correo": "felipe.ganderats@cruzverde.cl", "rep_telefono": "227821000"}, {"rut": "76.266.594-8", "nombre": "Tricot S.A.", "direccion": "Avda. Nueva Lyon 72, piso 6", "comuna": "Providencia", "correo": "boletinconcursal@tricot.cl", "telefono": "223503784", "rep_nombre_completo": "Guillermo Torres Mondaca", "rep_nombres": "Guillermo", "rep_ap_paterno": "Torres", "rep_ap_materno": "Mondaca", "rep_rut": "7.373.687-0", "rep_direccion": "Avda. Nueva Lyon 72, piso 6", "rep_correo": "boletinconcursal@tricot.cl", "rep_telefono": "223503784"}, {"rut": "96.842.380-0", "nombre": "TRICARD S.A.", "direccion": "Vicuña Mackenna 3600", "comuna": "Macul", "correo": "info@tricot.cl", "telefono": "22 - 350 36 00", "rep_nombre_completo": "Sergio Seriche Labbe", "rep_nombres": "Sergio", "rep_ap_paterno": "Seriche", "rep_ap_materno": "Labbe", "rep_rut": "10.032.002-9", "rep_direccion": "Vicuña Mackenna 3600", "rep_correo": "info@tricot.cl", "rep_telefono": "22 - 350 36 00"}, {"rut": "76.265.724-4", "nombre": "Inversiones LP (La Polar)", "direccion": "Avda. Presidente Frei Montalva 520", "comuna": "Renca", "correo": "servicioclientes@lapolar.cl", "telefono": "6003913000", "rep_nombre_completo": "Victor Wipe tala", "rep_nombres": "Victor", "rep_ap_paterno": "Wipe", "rep_ap_materno": "tala", "rep_rut": "13.069.130-7", "rep_direccion": "Avda. Presidente Frei Montalva 520", "rep_correo": "servicioclientes@lapolar.cl", "rep_telefono": "6003913000"}, {"rut": "97.030.000-7", "nombre": "BANCO DEL ESTADO DE CHILE", "direccion": "Av. Libertador Bernardo O'Higgins N° 1111", "comuna": "Santiago", "correo": "boletinconcursal@bancoestado.cl", "telefono": "29707000", "rep_nombre_completo": "OSCAR RAUL ANTONIO GONZALEZ NARBONA", "rep_nombres": "OSCAR RAUL ANTONIO", "rep_ap_paterno": "GONZALEZ", "rep_ap_materno": "NARBONA", "rep_rut": "6.362.085-8", "rep_direccion": "Av. Libertador Bernardo O'Higgins N° 1111", "rep_correo": "boletinconcursal@bancoestado.cl", "rep_telefono": "29707000"}, {"rut": "97.036.000-K", "nombre": "Banco Santander Chile", "direccion": "Bandera N°140", "comuna": "Santiago", "correo": "infoquiebras@santander.cl", "telefono": "223202000", "rep_nombre_completo": "Claudio Melandri Hinojosa", "rep_nombres": "Claudio", "rep_ap_paterno": "Melandri", "rep_ap_materno": "Hinojosa", "rep_rut": "9.250.706-8", "rep_direccion": "Bandera N°140", "rep_correo": "infoquiebras@santander.cl", "rep_telefono": "223202000"}, {"rut": "97.006.000-6", "nombre": "Banco BCI (Banco de Crédito e Inversiones)", "direccion": "AV EL GOLF 125", "comuna": "Las Condes", "correo": "notificaciones@bci.cl", "telefono": "2 692 70 00", "rep_nombre_completo": "EUGENIO LEONARDO VON CHRISMAR CARVAJAL", "rep_nombres": "EUGENIO LEONARDO VON", "rep_ap_paterno": "CHRISMAR", "rep_ap_materno": "CARVAJAL", "rep_rut": "6.926.510-3", "rep_direccion": "AV EL GOLF 125", "rep_correo": "notificaciones@bci.cl", "rep_telefono": "2 692 70 00"}, {"rut": "96.509.660-4", "nombre": "Banco Falabella S.A", "direccion": "MONEDA 970 PISO 7", "comuna": "Santiago", "correo": "insolvencia@falabella.cl", "telefono": "23859000", "rep_nombre_completo": "Maia Hojman Schnur", "rep_nombres": "Maia", "rep_ap_paterno": "Hojman", "rep_ap_materno": "Schnur", "rep_rut": "24.304.644-0", "rep_direccion": "MONEDA 970 PISO 7", "rep_correo": "insolvencia@falabella.cl", "rep_telefono": "23859000"}, {"rut": "97.080.000-K", "nombre": "Banco BICE", "direccion": "AVDA.APOQUINDO 3846", "comuna": "Santiago", "correo": "oficiosfamilia@bice.cl", "telefono": "226922000", "rep_nombre_completo": "ALBERTO SCHILLING REDLICH", "rep_nombres": "ALBERTO", "rep_ap_paterno": "SCHILLING", "rep_ap_materno": "REDLICH", "rep_rut": "8.534.006-9", "rep_direccion": "AVDA.APOQUINDO 3846", "rep_correo": "oficiosfamilia@bice.cl", "rep_telefono": "226922000"}, {"rut": "81.826.800-9", "nombre": "Caja de Compensación de Asignación Familiar de Los Andes", "direccion": "CALLE GENERAL CALDERON 121", "comuna": "Providencia", "correo": "correo@cajalosandes.cl", "telefono": "225100374", "rep_nombre_completo": "Nelson Mauricio Rojas Mena", "rep_nombres": "Nelson Mauricio", "rep_ap_paterno": "Rojas", "rep_ap_materno": "Mena", "rep_rut": "8.046.049-K", "rep_direccion": "CALLE GENERAL CALDERON 121", "rep_correo": "correo@cajalosandes.cl", "rep_telefono": "225100374"}, {"rut": "76.924.124-8", "nombre": "Administradora de Tarjeta de Crédito Fashion’s Park SpA (Inversiones Kimco S.A.)", "direccion": "PANAMERICANA NORTE 5951", "comuna": "Conchalí", "correo": "callcenter@fashionspark.com", "telefono": "800 123 490", "rep_nombre_completo": "Eduardo Soto Bustos", "rep_nombres": "Eduardo", "rep_ap_paterno": "Soto", "rep_ap_materno": "Bustos", "rep_rut": "", "rep_direccion": "PANAMERICANA NORTE 5951", "rep_correo": "callcenter@fashionspark.com", "rep_telefono": "800 123 490"}, {"rut": "99.500.410-0", "nombre": "Banco Consorcio", "direccion": "Avenida El Bosque Sur 130, Piso 7", "comuna": "Las Condes", "correo": "mforer@bancoconsorcio.cl", "telefono": "56227871800", "rep_nombre_completo": "Gonzalo Ferrer Aladro", "rep_nombres": "Gonzalo", "rep_ap_paterno": "Ferrer", "rep_ap_materno": "Aladro", "rep_rut": "7.471.130-8", "rep_direccion": "Avenida El Bosque Sur 130, Piso 7", "rep_correo": "mforer@bancoconsorcio.cl", "rep_telefono": "56227871800"}, {"rut": "96.825.170-8", "nombre": "Sociedad de Créditos Comerciales S.A. (tarjeta corona)", "direccion": "Avenida Vicuña Mackenna 7255, oficina 1209", "comuna": "La Florida", "correo": "contactointernet@corona.cl", "telefono": "22 - 373 70 00", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Avenida Vicuña Mackenna 7255, oficina 1209", "rep_correo": "contactointernet@corona.cl", "rep_telefono": "22 - 373 70 00"}, {"rut": "79.678.590-K", "nombre": "Mitsui Auto Finance Chile Ltda.", "direccion": "Av. Vitacura 2670, piso 3", "comuna": "Las Condes", "correo": "cobranza@mafchile.com", "telefono": "22 - 2906300", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Av. Vitacura 2670, piso 3", "rep_correo": "cobranza@mafchile.com", "rep_telefono": "22 - 2906300"}, {"rut": "76.002.293-4", "nombre": "Santander Consumer Finance Ltda.", "direccion": "Moneda 1025 piso 7", "comuna": "Santiago", "correo": "oficiosfamilia@santanderconsumer.cl", "telefono": "5622 577 4149", "rep_nombre_completo": "CRISTIAN RODRIGO AMAR ZAPATA", "rep_nombres": "CRISTIAN RODRIGO", "rep_ap_paterno": "AMAR", "rep_ap_materno": "ZAPATA", "rep_rut": "13.103.418-0", "rep_direccion": "Moneda 1025 piso 7", "rep_correo": "oficiosfamilia@santanderconsumer.cl", "rep_telefono": "5622 577 4149"}, {"rut": "96.678.790-2", "nombre": "FORUM SERVICIOS FINANCIEROS S.A.", "direccion": "AV. ISIDORA GOYENECHEA 3365 PISO 3 Y 4", "comuna": "patricio.poblete@forum.cl", "correo": "modonnell@forum.cl", "telefono": "23693000", "rep_nombre_completo": "Mauricio Jorge Budnik Rosenblut", "rep_nombres": "Mauricio Jorge", "rep_ap_paterno": "Budnik", "rep_ap_materno": "Rosenblut", "rep_rut": "9.034.077-8", "rep_direccion": "AV. ISIDORA GOYENECHEA 3365 PISO 3 Y 4", "rep_correo": "modonnell@forum.cl", "rep_telefono": "23693000"}, {"rut": "70.016.330-K", "nombre": "Caja de Compensación de Asignación Familiar Los Héroes", "direccion": "Holanda Nº 64", "comuna": "Providencia", "correo": "relacioninversionistas@losheroes.cl", "telefono": "600 400 3030", "rep_nombre_completo": "IGNACIO DE LA CUADRA GARRETON", "rep_nombres": "IGNACIO DE", "rep_ap_paterno": "LA CUADRA", "rep_ap_materno": "GARRETON", "rep_rut": "10.672.738-4", "rep_direccion": "Holanda Nº 64", "rep_correo": "relacioninversionistas@losheroes.cl", "rep_telefono": "600 400 3030"}, {"rut": "82.878.900-7", "nombre": "COOPERATIVA DE AHORRO Y CRÉDITO COOPEUCH LIMITADA", "direccion": "Agustinas Nº 1141", "comuna": "Santiago", "correo": "comunicaciones@coopeuch.cl", "telefono": "600 200 1200", "rep_nombre_completo": "María Soledad Masalleras Lohmann", "rep_nombres": "María Soledad", "rep_ap_paterno": "Masalleras", "rep_ap_materno": "Lohmann", "rep_rut": "7.038.295-4", "rep_direccion": "Agustinas Nº 1141", "rep_correo": "comunicaciones@coopeuch.cl", "rep_telefono": "600 200 1200"}, {"rut": "90.749.000-9", "nombre": "Falabella S.A.", "direccion": "Avenida Presidente Riesco N°5685, Piso 4", "comuna": "Las Condes", "correo": "insolvencia@falabella.cl", "telefono": "23802000", "rep_nombre_completo": "RICARDO HEPP DE LOS RIOS", "rep_nombres": "RICARDO HEPP", "rep_ap_paterno": "DE", "rep_ap_materno": "LOS RIOS", "rep_rut": "7.617.431-8", "rep_direccion": "Avenida Presidente Riesco N°5685, Piso 4", "rep_correo": "insolvencia@falabella.cl", "rep_telefono": "23802000"}, {"rut": "76.594.721-9", "nombre": "CREDITU ADMINISTRADORA DE MUTUOS HIPOTECARIOS S.A.", "direccion": "CERRO EL PLOMO 5420 EDIFICIO PARQUE SUR OF. 802", "comuna": "Las Condes", "correo": "hola@creditu.com", "telefono": "227508600", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "CERRO EL PLOMO 5420 EDIFICIO PARQUE SUR OF. 802", "rep_correo": "hola@creditu.com", "rep_telefono": "227508600"}, {"rut": "96.623.540-3", "nombre": "MATIC KARD S.A (sbpay - Visa salcobrand)", "direccion": "Huérfanos 670, piso 4", "comuna": "Santiago", "correo": "clientes@sbpay.cl", "telefono": "(562) 2290 0800", "rep_nombre_completo": "Sandra Kemp López", "rep_nombres": "Sandra", "rep_ap_paterno": "Kemp", "rep_ap_materno": "López", "rep_rut": "14.376.403-6", "rep_direccion": "Huérfanos 670, piso 4", "rep_correo": "clientes@sbpay.cl", "rep_telefono": "(562) 2290 0800"}, {"rut": "70.016.160-9", "nombre": "Caja de Compensación de Asignación Familiar La Araucana", "direccion": "Merced 472", "comuna": "Santiago", "correo": "ggeneral@laaraucana.cl", "telefono": "600 422 8100", "rep_nombre_completo": "FRANCISCO JAVIER SEPULVEDA RAMÍREZ", "rep_nombres": "FRANCISCO JAVIER", "rep_ap_paterno": "SEPULVEDA", "rep_ap_materno": "RAMÍREZ", "rep_rut": "16.604.111-2", "rep_direccion": "Merced 472", "rep_correo": "ggeneral@laaraucana.cl", "rep_telefono": "600 422 8100"}, {"rut": "85.325.100-3", "nombre": "Inversiones y Tarjetas S.A. (Tarjeta Hites)", "direccion": "Moneda 970, Piso 5", "comuna": "Santiago", "correo": "superir@hites.cl", "telefono": "22 - 726 50 00", "rep_nombre_completo": "Jaima Anusch Brikisak", "rep_nombres": "Jaima", "rep_ap_paterno": "Anusch", "rep_ap_materno": "Brikisak", "rep_rut": "11.250.686-1", "rep_direccion": "Moneda 970, Piso 5", "rep_correo": "superir@hites.cl", "rep_telefono": "22 - 726 50 00"}, {"rut": "96.712.290-4", "nombre": "FISO S.A", "direccion": "Camilo Henríquez 220", "comuna": "Paillaco", "correo": "clientes@socoepa.cl", "telefono": "600 401 0900", "rep_nombre_completo": "Jorge Vergara Parra", "rep_nombres": "Jorge", "rep_ap_paterno": "Vergara", "rep_ap_materno": "Parra", "rep_rut": "7.371.508-3", "rep_direccion": "Camilo Henríquez 220", "rep_correo": "clientes@socoepa.cl", "rep_telefono": "600 401 0900"}, {"rut": "84.156.800-1", "nombre": "COOPERATIVA DE AHORRO Y CRÉDITO UNIÓN AÉREA LTDA. (CAPUAL)", "direccion": "AVDA. BERNARDO O´HIGGINS 2274", "comuna": "Santiago", "correo": "contactos@capual.cl", "telefono": "226924000", "rep_nombre_completo": "Víctor Salinas Flores", "rep_nombres": "Víctor", "rep_ap_paterno": "Salinas", "rep_ap_materno": "Flores", "rep_rut": "9.395.857-8", "rep_direccion": "AVDA. BERNARDO O´HIGGINS 2274", "rep_correo": "contactos@capual.cl", "rep_telefono": "226924000"}, {"rut": "76.120.857-8", "nombre": "Global Soluciones Financieras S.A.", "direccion": "Av. Cerro Colorado 5240, Torre del Parque", "comuna": "Las Condes", "correo": "cobranzas@grupoglobal.cl", "telefono": "600 370 8000", "rep_nombre_completo": "Juan Sebastián Garib Zalaquett", "rep_nombres": "Juan Sebastián", "rep_ap_paterno": "Garib", "rep_ap_materno": "Zalaquett", "rep_rut": "7.276.250-9", "rep_direccion": "Av. Cerro Colorado 5240, Torre del Parque", "rep_correo": "cobranzas@grupoglobal.cl", "rep_telefono": "600 370 8000"}, {"rut": "96.945.440-8", "nombre": "Sociedad Concesionaria Autopista Central S.A.", "direccion": "Rosario Norte 407, Piso 13", "comuna": "Las Condes", "correo": "consultas.autopase@integrocorp.cl", "telefono": "4707500", "rep_nombre_completo": "VÍCTOR MONTENEGRO GONZÁLEZ", "rep_nombres": "VÍCTOR", "rep_ap_paterno": "MONTENEGRO", "rep_ap_materno": "GONZÁLEZ", "rep_rut": "9.761.533-0", "rep_direccion": "Rosario Norte 407, Piso 13", "rep_correo": "consultas.autopase@integrocorp.cl", "rep_telefono": "4707500"}, {"rut": "77.546.207-8", "nombre": "Sociedad Concesionaria Autopista San Antonio – Santiago S.A.", "direccion": "Isidora Goyenechea #2800 Depto. #2401", "comuna": "Las Condes", "correo": "plevenier@sacyr.com", "telefono": "56223556834", "rep_nombre_completo": "Luis Felipe García Morales", "rep_nombres": "Luis Felipe", "rep_ap_paterno": "García", "rep_ap_materno": "Morales", "rep_rut": "14.706.516-7", "rep_direccion": "Isidora Goyenechea #2800 Depto. #2401", "rep_correo": "plevenier@sacyr.com", "rep_telefono": "56223556834"}, {"rut": "76.449.868-2", "nombre": "Camino Nogales Puchuncaví S.A.", "direccion": "Rosario Norte 615, Piso 7, Oficina 701-702", "comuna": "Las Condes", "correo": "raul.vitar@aleatica.com", "telefono": "2228718500", "rep_nombre_completo": "CARLOS GARCÍA-FAURE ENEBRAL", "rep_nombres": "CARLOS", "rep_ap_paterno": "GARCÍA-FAURE", "rep_ap_materno": "ENEBRAL", "rep_rut": "24.788.243-K", "rep_direccion": "Rosario Norte 615, Piso 7, Oficina 701-702", "rep_correo": "raul.vitar@aleatica.com", "rep_telefono": "2228718500"}, {"rut": "96.820.630-3", "nombre": "Sociedad Concesionaria Autopista del Aconcagua S.A.", "direccion": "Rosario Norte Nº100, oficinas 902 - 904", "comuna": "Las Condes", "correo": "info@scada.cl", "telefono": "(56-2) 2565 9000", "rep_nombre_completo": "Eduardo Escala Aguirre", "rep_nombres": "Eduardo", "rep_ap_paterno": "Escala", "rep_ap_materno": "Aguirre", "rep_rut": "6.539.201-1", "rep_direccion": "Rosario Norte Nº100, oficinas 902 - 904", "rep_correo": "info@scada.cl", "rep_telefono": "(56-2) 2565 9000"}, {"rut": "76.052.927-3", "nombre": "Sociedad Concesionaria Autopista Nueva Vespucio Sur S.A.", "direccion": "Américo Vespucio 4665", "comuna": "Macul", "correo": "contactoavs@vespuciosur.cl", "telefono": "(56 2) 2694 3500", "rep_nombre_completo": "DIEGO BELTRAN SAVINO .", "rep_nombres": "DIEGO BELTRAN", "rep_ap_paterno": "SAVINO", "rep_ap_materno": ".", "rep_rut": "14.492.093-7", "rep_direccion": "Américo Vespucio 4665", "rep_correo": "contactoavs@vespuciosur.cl", "rep_telefono": "(56 2) 2694 3500"}, {"rut": "96.992.030-1", "nombre": "Sociedad Concesionaria Vespucio Norte Express S.A.", "direccion": "Américo Vespucio Oriente Nº 1305, ENEA Parque de Negocios", "comuna": "Pudahuel", "correo": "recepción_avn@vespucionorte.cl", "telefono": "(56–2) 2571 3000", "rep_nombre_completo": "Álvaro Hinojosa Castillo", "rep_nombres": "Álvaro", "rep_ap_paterno": "Hinojosa", "rep_ap_materno": "Castillo", "rep_rut": "12.627.744-K", "rep_direccion": "Américo Vespucio Oriente Nº 1305, ENEA Parque de Negocios", "rep_correo": "recepción_avn@vespucionorte.cl", "rep_telefono": "(56–2) 2571 3000"}, {"rut": "76.376.061-8", "nombre": "Sociedad Concesionaria Vespucio Oriente S.A.", "direccion": "Los Turistas N° 0198", "comuna": "Recoleta", "correo": "avo@scavo.cl", "telefono": "(56 2) 2547 7700", "rep_nombre_completo": "Ana Contreras Maldonado", "rep_nombres": "Ana", "rep_ap_paterno": "Contreras", "rep_ap_materno": "Maldonado", "rep_rut": "14.738.692-3", "rep_direccion": "Los Turistas N° 0198", "rep_correo": "avo@scavo.cl", "rep_telefono": "(56 2) 2547 7700"}, {"rut": "76.496.130-7", "nombre": "Sociedad Concesionaria Costanera Norte S.A.", "direccion": "General Prieto nº1.430", "comuna": "Independencia", "correo": "consultas@cnorte.cl", "telefono": "(56 2) 2490 0000", "rep_nombre_completo": "DIEGO BELTRAN SAVINO .", "rep_nombres": "DIEGO BELTRAN", "rep_ap_paterno": "SAVINO", "rep_ap_materno": ".", "rep_rut": "14.492.093-7", "rep_direccion": "General Prieto nº1.430", "rep_correo": "consultas@cnorte.cl", "rep_telefono": "(56 2) 2490 0000"}, {"rut": "76.877.147-2", "nombre": "SOCIEDAD CONCESIONARIA CONEXION VIAL RUTA 78-68 S.A.", "direccion": "GENERAL PRIETO 1430", "comuna": "Santiago", "correo": "monsalve@cnorte.cl", "telefono": "224900746", "rep_nombre_completo": "JUAN KUSTER .", "rep_nombres": "JUAN", "rep_ap_paterno": "KUSTER", "rep_ap_materno": ".", "rep_rut": "21.284.620-1", "rep_direccion": "GENERAL PRIETO 1430", "rep_correo": "monsalve@cnorte.cl", "rep_telefono": "224900746"}, {"rut": "60.805.000-0", "nombre": "TESORERIA GENERAL DE LA REPUBLICA", "direccion": "TEATINOS 28", "comuna": "Santiago", "correo": "infoliquidaciones@tgr.cl", "telefono": "(2) 7689800", "rep_nombre_completo": "Hernán Emilio Nobizelli Reyes", "rep_nombres": "Hernán Emilio", "rep_ap_paterno": "Nobizelli", "rep_ap_materno": "Reyes", "rep_rut": "12.242.809-5", "rep_direccion": "TEATINOS 28", "rep_correo": "infoliquidaciones@tgr.cl", "rep_telefono": "(2) 7689800"}, {"rut": "76.139.506-8", "nombre": "Autofin S.A.", "direccion": "Rosario Norte 532. Oficina 1503.", "comuna": "Las Condes", "correo": "gerencia@autofin.cl", "telefono": "56 2 22350850", "rep_nombre_completo": "Max Sichel Day", "rep_nombres": "Max", "rep_ap_paterno": "Sichel", "rep_ap_materno": "Day", "rep_rut": "14.672.289-K", "rep_direccion": "Rosario Norte 532. Oficina 1503.", "rep_correo": "gerencia@autofin.cl", "rep_telefono": "56 2 22350850"}, {"rut": "96.623.540-3", "nombre": "MATIC KARD S.A.", "direccion": "HUÉRFANOS 670, PISO 4", "comuna": "Santiago", "correo": "skemp@mksa.cl", "telefono": "800 800 008", "rep_nombre_completo": "Víctor Wipe Tala", "rep_nombres": "Víctor", "rep_ap_paterno": "Wipe", "rep_ap_materno": "Tala", "rep_rut": "13.069.130-7", "rep_direccion": "HUÉRFANOS 670, PISO 4", "rep_correo": "skemp@mksa.cl", "rep_telefono": "800 800 008"}, {"rut": "96.799.250-K", "nombre": "Claro Chile S.A", "direccion": "RINCONADA EL SALTO 202", "comuna": "HUECHURABA", "correo": "asuntoscorporativos@clarochile.cl", "telefono": "2 582 5000", "rep_nombre_completo": "Miguel Oyonarte Weldt", "rep_nombres": "Miguel", "rep_ap_paterno": "Oyonarte", "rep_ap_materno": "Weldt", "rep_rut": "8.235.458-1", "rep_direccion": "RINCONADA EL SALTO 202", "rep_correo": "asuntoscorporativos@clarochile.cl", "rep_telefono": "2 582 5000"}, {"rut": "99.024.000-0", "nombre": "Mutualidad de Carabineros", "direccion": "Paseo Bulnes N° 157", "comuna": "Santiago", "correo": "contacto@mutucar.cl", "telefono": "600 200 6200", "rep_nombre_completo": "RODRIGO ANDRÉS ESPINOZA OLEA", "rep_nombres": "RODRIGO ANDRÉS", "rep_ap_paterno": "ESPINOZA", "rep_ap_materno": "OLEA", "rep_rut": "11.677.769-K", "rep_direccion": "Paseo Bulnes N° 157", "rep_correo": "contacto@mutucar.cl", "rep_telefono": "600 200 6200"}, {"rut": "99.026.000-1", "nombre": "Caja de Ahorros de Empleados Públicos", "direccion": "Av. Presidente Bulnes 176", "comuna": "Santiago", "correo": "contacto@caep.cl", "telefono": "(+56 2) 271 86 000", "rep_nombre_completo": "Gerardo Lecaros Urzúa", "rep_nombres": "Gerardo", "rep_ap_paterno": "Lecaros", "rep_ap_materno": "Urzúa", "rep_rut": "11.347.822-5", "rep_direccion": "Av. Presidente Bulnes 176", "rep_correo": "contacto@caep.cl", "rep_telefono": "(+56 2) 271 86 000"}, {"rut": "96.645.790-2", "nombre": "SOCOFIN S.A.", "direccion": "SANTO DOMINGO 1088", "comuna": "Santiago", "correo": "", "telefono": "", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "SANTO DOMINGO 1088", "rep_correo": "", "rep_telefono": ""}, {"rut": "96.667.560-8", "nombre": "TANNER SERVICIOS FINANCIEROS S.A.", "direccion": "HUERFANOS 863 PISO 10", "comuna": "Santiago", "correo": "derek.sassoon@tanner.cl", "telefono": "600 600 7550", "rep_nombre_completo": "Derek Sassoon", "rep_nombres": "Derek", "rep_ap_paterno": "Sassoon", "rep_ap_materno": "", "rep_rut": "14.568.029-8", "rep_direccion": "HUERFANOS 863 PISO 10", "rep_correo": "derek.sassoon@tanner.cl", "rep_telefono": "600 600 7550"}, {"rut": "97.947.000-2", "nombre": "Banco Ripley", "direccion": "Alonso de Córdova N° 5320, piso 12", "comuna": "Las Condes", "correo": "cgonzalez@bancoripley.com", "telefono": "227689200", "rep_nombre_completo": "Alejandro Subelman Alcalay", "rep_nombres": "Alejandro", "rep_ap_paterno": "Subelman", "rep_ap_materno": "Alcalay", "rep_rut": "10.030.948-3", "rep_direccion": "Alonso de Córdova N° 5320, piso 12", "rep_correo": "cgonzalez@bancoripley.com", "rep_telefono": "227689200"}, {"rut": "76.967.692-9", "nombre": "TENPO PAYMENTS S.A.", "direccion": "PRESIDENTE RIESCO 5711, OF 804", "comuna": "Las Condes", "correo": "ayuda@tenpo.cl", "telefono": "600 363 20 20", "rep_nombre_completo": "Benjamín Silva del Solar", "rep_nombres": "Benjamín", "rep_ap_paterno": "Silva", "rep_ap_materno": "del Solar", "rep_rut": "15.381.822-3", "rep_direccion": "PRESIDENTE RIESCO 5711, OF 804", "rep_correo": "ayuda@tenpo.cl", "rep_telefono": "600 363 20 20"}, {"rut": "76.800.593-1", "nombre": "MAXXA CAPITAL SpA", "direccion": "Av. Apoquindo 6550, piso 16", "comuna": "Las Condes", "correo": "contacto@maxxa.cl", "telefono": "+56 2 2979 3600", "rep_nombre_completo": "Juan Pablo González", "rep_nombres": "Juan", "rep_ap_paterno": "Pablo", "rep_ap_materno": "González", "rep_rut": "16.359.215-0", "rep_direccion": "Av. Apoquindo 6550, piso 16", "rep_correo": "contacto@maxxa.cl", "rep_telefono": "+56 2 2979 3600"}, {"rut": "82.606.800-0", "nombre": "CAJA DE COMPENSACION DE ASIGNACION FAMILIAR 18 DE SEPTIEMBRE", "direccion": "Nataniel Cox 125", "comuna": "Santiago", "correo": "contactos@caja18.cl", "telefono": "600 718 18 18", "rep_nombre_completo": "JUAN CRISTÓBAL PHILIPPI IRARRÁZAVAL", "rep_nombres": "JUAN CRISTÓBAL", "rep_ap_paterno": "PHILIPPI", "rep_ap_materno": "IRARRÁZAVAL", "rep_rut": "5.894.816-0", "rep_direccion": "Nataniel Cox 125", "rep_correo": "contactos@caja18.cl", "rep_telefono": "600 718 18 18"}, {"rut": "76.079.342-6", "nombre": "MASAVAL S.A.G.R", "direccion": "Av. Apoquindo 6550 piso 16", "comuna": "Las Condes", "correo": "miramirez@maxxa.cl.  ffarias@maxxa.cl", "telefono": "229793600", "rep_nombre_completo": "Cristian Rafael Concha Gómez", "rep_nombres": "Cristian Rafael", "rep_ap_paterno": "Concha", "rep_ap_materno": "Gómez", "rep_rut": "10.578.719-7", "rep_direccion": "Av. Apoquindo 6550 piso 16", "rep_correo": "miramirez@maxxa.cl.  ffarias@maxxa.cl", "rep_telefono": "229793600"}, {"rut": "76.020.458-7", "nombre": "RED SALUD S.A", "direccion": "LOS CONQUISTADORES 1730 PISO 15", "comuna": "Santiago", "correo": "redsaludsvs@redsalud.cl", "telefono": "226506301", "rep_nombre_completo": "SEBASTIAN REYES GLOFFKA", "rep_nombres": "SEBASTIAN", "rep_ap_paterno": "REYES", "rep_ap_materno": "GLOFFKA", "rep_rut": "14.243.957-3", "rep_direccion": "LOS CONQUISTADORES 1730 PISO 15", "rep_correo": "redsaludsvs@redsalud.cl", "rep_telefono": "226506301"}, {"rut": "81.836.800-3", "nombre": "COOPERATIVA DE AHORRO, CRÉDITO Y SERVICIOS FINANCIEROS AHORROCOOP DIEGO PORTALES LIMITADA (AHORROCOOP LTDA.)", "direccion": "Matías Cousiño 82, Piso 9", "comuna": "Santiago", "correo": "sac@ahorrocoop.cl", "telefono": "600 3600 020", "rep_nombre_completo": "María Elena Tapia Moraga", "rep_nombres": "María Elena", "rep_ap_paterno": "Tapia", "rep_ap_materno": "Moraga", "rep_rut": "5.739.433-1", "rep_direccion": "Matías Cousiño 82, Piso 9", "rep_correo": "sac@ahorrocoop.cl", "rep_telefono": "600 3600 020"}, {"rut": "96.501.450-0", "nombre": "Isapre Cruz Blanca S.A", "direccion": "Avenida Cerro Colorado Nº 5240, Piso 7, Torre II", "comuna": "Las Condes", "correo": "fiscalia@cruzbanca.cl", "telefono": "600 818 0000", "rep_nombre_completo": "FRANCISCO MANUEL AMUTIO GARCIA", "rep_nombres": "FRANCISCO MANUEL", "rep_ap_paterno": "AMUTIO", "rep_ap_materno": "GARCIA", "rep_rut": "24.718.197-0", "rep_direccion": "Avenida Cerro Colorado Nº 5240, Piso 7, Torre II", "rep_correo": "fiscalia@cruzbanca.cl", "rep_telefono": "600 818 0000"}, {"rut": "70.010.920-8", "nombre": "COOPERATIVA DE AHORRO Y CRÉDITO ORIENTE LTDA. (ORIENCOOP)", "direccion": "14 Oriente N° 968", "comuna": "Talca", "correo": "denuncias@oriencoop.cl", "telefono": "(+5671) 220 11 00", "rep_nombre_completo": "Nelsón Mario Jofré Zamorano", "rep_nombres": "Nelsón Mario", "rep_ap_paterno": "Jofré", "rep_ap_materno": "Zamorano", "rep_rut": "10.572.743-7", "rep_direccion": "14 Oriente N° 968", "rep_correo": "denuncias@oriencoop.cl", "rep_telefono": "(+5671) 220 11 00"}, {"rut": "71.500.500-K", "nombre": "UNIVERSIDAD MAYOR", "direccion": "CAMINO LA PIRAMIDE 5750, Huechuraba", "comuna": "HUECHURABA", "correo": "gestion.financiera@umayor.cl", "telefono": "(2) 3281210", "rep_nombre_completo": "RUBÉN COVARRUBI", "rep_nombres": "RUBÉN", "rep_ap_paterno": "COVARRUBI", "rep_ap_materno": "", "rep_rut": "6.866.255-9", "rep_direccion": "CAMINO LA PIRAMIDE 5750, Huechuraba", "rep_correo": "gestion.financiera@umayor.cl", "rep_telefono": "(2) 3281210"}, {"rut": "78.230.020-2", "nombre": "Iplacex S.A", "direccion": "Compañía de Jesús N°2.015", "comuna": "Santiago", "correo": "comunicaciones@iplaex.cl", "telefono": "6000850085", "rep_nombre_completo": "Gonzalo Eduardo Tomarelli Rubio", "rep_nombres": "Gonzalo Eduardo", "rep_ap_paterno": "Tomarelli", "rep_ap_materno": "Rubio", "rep_rut": "8.233.264-2", "rep_direccion": "Compañía de Jesús N°2.015", "rep_correo": "comunicaciones@iplaex.cl", "rep_telefono": "6000850085"}, {"rut": "79.791.730-3", "nombre": "BICE CREDIAUTOS LIMITADA", "direccion": "Apoquindo 3721, piso 15", "comuna": "Las Condes", "correo": "servicios@crediautos.cl", "telefono": "600 370 9000", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Apoquindo 3721, piso 15", "rep_correo": "servicios@crediautos.cl", "rep_telefono": "600 370 9000"}, {"rut": "76.296.619-0", "nombre": "Isapre Colmena Golden Cross S.A", "direccion": "LOS MILITARES 4777 PISO 2", "comuna": "Las Condes", "correo": "servicioalcliente@colmena.cl", "telefono": "223924501", "rep_nombre_completo": "César Augusto Navarro Hidalgo", "rep_nombres": "César Augusto", "rep_ap_paterno": "Navarro", "rep_ap_materno": "Hidalgo", "rep_rut": "15.663.951-6", "rep_direccion": "LOS MILITARES 4777 PISO 2", "rep_correo": "servicioalcliente@colmena.cl", "rep_telefono": "223924501"}, {"rut": "79.678.590-K", "nombre": "MITSUI AUTO FINANCE CHILE LIMITADA (MAF SEGUROS)", "direccion": "Av. Vitacura 2670 Piso 3 Las Condes", "comuna": "Las Condes", "correo": "contacto@mafchile.com", "telefono": "442020800", "rep_nombre_completo": "RAFAEL LUIS PAVEZ GÁLVEZ", "rep_nombres": "RAFAEL LUIS", "rep_ap_paterno": "PAVEZ", "rep_ap_materno": "GÁLVEZ", "rep_rut": "10.047.537-5", "rep_direccion": "Av. Vitacura 2670 Piso 3 Las Condes", "rep_correo": "contacto@mafchile.com", "rep_telefono": "442020800"}, {"rut": "70.360.100-6", "nombre": "Asociación Chilena de Seguridad (ACHS)", "direccion": "Ramón Carnicer N° 163 de la comuna de", "comuna": "Providencia", "correo": "achs@achs.cl", "telefono": "600 600 2247", "rep_nombre_completo": "PATRICIO CASTILLO BARRIOS", "rep_nombres": "PATRICIO", "rep_ap_paterno": "CASTILLO", "rep_ap_materno": "BARRIOS", "rep_rut": "12.890.074-8", "rep_direccion": "Ramón Carnicer N° 163 de la comuna de", "rep_correo": "achs@achs.cl", "rep_telefono": "600 600 2247"}, {"rut": "96.820.630-3", "nombre": "SOCIEDAD CONCESIONARIA AUTOPISTA DEL ACONCAGUA S.A", "direccion": "Rosario Norte 100, oficina 902-904, en Santiago, Las Condes", "comuna": "Las Condes", "correo": "info@scada.cl", "telefono": "56 2 2565 9000", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Rosario Norte 100, oficina 902-904, en Santiago, Las Condes", "rep_correo": "info@scada.cl", "rep_telefono": "56 2 2565 9000"}, {"rut": "96.875.230-8", "nombre": "Ruta del Maipo Sociedad Concesionaria S.A", "direccion": "CALLE CERRO EL PLOMO 5630 PISO 10", "comuna": "Las Condes", "correo": "promocionesrdm@intervialchile.cl", "telefono": "225993500", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "CALLE CERRO EL PLOMO 5630 PISO 10", "rep_correo": "promocionesrdm@intervialchile.cl", "rep_telefono": "225993500"}, {"rut": "77.337.752-9", "nombre": "SOCIEDAD CONCESIONARIA RUTA 5 TALCA-CHILLAN S.A.", "direccion": "Presidente Riesco 5335", "comuna": "Las Condes", "correo": "carolina.morales@survias.cl", "telefono": "6002526000", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Presidente Riesco 5335", "rep_correo": "carolina.morales@survias.cl", "rep_telefono": "6002526000"}, {"rut": "70.286.300-7", "nombre": "Cooperativa de ahorro y crédito Nacional para la familia (COONFIA)", "direccion": "ÁLVAREZ 550", "comuna": "Viña del Mar", "correo": "info@coonfia.cl", "telefono": "600 361 0120", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "ÁLVAREZ 550", "rep_correo": "info@coonfia.cl", "rep_telefono": "600 361 0120"}, {"rut": "90.635.000-9", "nombre": "Telefónica Chile S.A.", "direccion": "Av. Providencia 111", "comuna": "Providencia", "correo": "veronica.gaete@telefonica.com", "telefono": "56-2-2691 2020", "rep_nombre_completo": "Roberto Muñoz Laporte", "rep_nombres": "Roberto", "rep_ap_paterno": "Muñoz", "rep_ap_materno": "Laporte", "rep_rut": "9.459.242-9", "rep_direccion": "Av. Providencia 111", "rep_correo": "veronica.gaete@telefonica.com", "rep_telefono": "56-2-2691 2020"}, {"rut": "71.631.900-8", "nombre": "Universidad San Sebastian", "direccion": "Bellavista 7", "comuna": "Recoleta", "correo": "callcenter@uss.cl", "telefono": "600 771 3000", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Bellavista 7", "rep_correo": "callcenter@uss.cl", "rep_telefono": "600 771 3000"}, {"rut": "77.225.460-1", "nombre": "Inmobiliaria Los Parques Limitada (PARQUE DEL RECUERDO)", "direccion": "Luis Thayer Ojeda 320", "comuna": "Providencia", "correo": "sostenibilidad@parquedelrecuerdo.cl", "telefono": "562 24998102", "rep_nombre_completo": "Sergio Cortés Valdés", "rep_nombres": "Sergio", "rep_ap_paterno": "Cortés", "rep_ap_materno": "Valdés", "rep_rut": "12.404.223-2", "rep_direccion": "Luis Thayer Ojeda 320", "rep_correo": "sostenibilidad@parquedelrecuerdo.cl", "rep_telefono": "562 24998102"}, {"rut": "76.880.070-7", "nombre": "Prosegur Activa Chile Servicios Limitada", "direccion": "Los Gobelinos 2548", "comuna": "Renca", "correo": "ALEJANDRO.OLIVARES@PROSEGUR.COM", "telefono": "600 580 8000", "rep_nombre_completo": "Guillermo Sahores Pizarro", "rep_nombres": "Guillermo", "rep_ap_paterno": "Sahores", "rep_ap_materno": "Pizarro", "rep_rut": "25.736.310-4", "rep_direccion": "Los Gobelinos 2548", "rep_correo": "ALEJANDRO.OLIVARES@PROSEGUR.COM", "rep_telefono": "600 580 8000"}, {"rut": "96.856.780-2", "nombre": "Isapre Consalud S.A", "direccion": "Rosario Norte N° 407, Piso 8 y 9", "comuna": "Las Condes", "correo": "Isapre@consalud.cl", "telefono": "223325020", "rep_nombre_completo": "Rodrigo Medel Samacoitz", "rep_nombres": "Rodrigo", "rep_ap_paterno": "Medel", "rep_ap_materno": "Samacoitz", "rep_rut": "13.038.804-3", "rep_direccion": "Rosario Norte N° 407, Piso 8 y 9", "rep_correo": "Isapre@consalud.cl", "rep_telefono": "223325020"}, {"rut": "71.540.100-2", "nombre": "Universidad Andrés Bello", "direccion": "Fernández Concha 700", "comuna": "Las Condes", "correo": "lil.garces@unab.cl", "telefono": "(32) 2574139", "rep_nombre_completo": "CARLOS MUJICA ROJAS", "rep_nombres": "CARLOS", "rep_ap_paterno": "MUJICA", "rep_ap_materno": "ROJAS", "rep_rut": "7.294.806-8", "rep_direccion": "Fernández Concha 700", "rep_correo": "lil.garces@unab.cl", "rep_telefono": "(32) 2574139"}, {"rut": "97.053.000-2", "nombre": "Banco Security", "direccion": "Apoquindo 3100", "comuna": "Las Condes", "correo": "sacs@security.cl", "telefono": "(56-2) 584 40 00", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Apoquindo 3100", "rep_correo": "sacs@security.cl", "rep_telefono": "(56-2) 584 40 00"}, {"rut": "76.039.865-9", "nombre": "SOCIEDAD CONCESIONARIA AUTOPISTA COSTA ARAUCO S.A.", "direccion": "Km 41,9 de la Ruta 160, Chivilingo", "comuna": "Lota", "correo": "contacto@costarauco.cl", "telefono": "+56 412260100", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Km 41,9 de la Ruta 160, Chivilingo", "rep_correo": "contacto@costarauco.cl", "rep_telefono": "+56 412260100"}, {"rut": "65.085.321-0", "nombre": "COOPERATIVA DE AHORRO Y CREDITO SOLIDARIDAD (COOPESOL)", "direccion": "Gral. Carol Urzúa 7089", "comuna": "Las Condes", "correo": "contacto@coopesol.cl", "telefono": "56224790361", "rep_nombre_completo": "Pozo Gallardo Pablo Agustin", "rep_nombres": "Pozo Gallardo", "rep_ap_paterno": "Pablo", "rep_ap_materno": "Agustin", "rep_rut": "10.346.892-2", "rep_direccion": "Gral. Carol Urzúa 7089", "rep_correo": "contacto@coopesol.cl", "rep_telefono": "56224790361"}, {"rut": "65.144.029-7", "nombre": "COOPERATIVA DE AHORRO Y CRÉDITO BANCRECE", "direccion": "Page 7 Puerta del Sol 55 – Piso 9", "comuna": "", "correo": "contacto@bancrece.cl", "telefono": "600 360 0606", "rep_nombre_completo": "Luis Alberto Llanos Gorichón", "rep_nombres": "Luis Alberto", "rep_ap_paterno": "Llanos", "rep_ap_materno": "Gorichón", "rep_rut": "8.234.274-5", "rep_direccion": "Page 7 Puerta del Sol 55 – Piso 9", "rep_correo": "contacto@bancrece.cl", "rep_telefono": "600 360 0606"}, {"rut": "76.213.329-6", "nombre": "HELP SEGUROS DE VIDA S.A.", "direccion": "AV. APOQUINDO 3600 PISO 12", "comuna": "Las Condes", "correo": "servicioalcliente@helpseguros.cl", "telefono": "227154652", "rep_nombre_completo": "CAROLINA YOSHIE GUZMAN TANAKA", "rep_nombres": "CAROLINA YOSHIE", "rep_ap_paterno": "GUZMAN", "rep_ap_materno": "TANAKA", "rep_rut": "9.222.401-5", "rep_direccion": "AV. APOQUINDO 3600 PISO 12", "rep_correo": "servicioalcliente@helpseguros.cl", "rep_telefono": "227154652"}, {"rut": "76.124.890-1", "nombre": "TELEFÓNICA MÓVILES CHILE S.A (Movistar)", "direccion": "Avenida Providencia N°111", "comuna": "Providencia", "correo": "secretariageneral.cl@telefonica.com", "telefono": "226912020", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Avenida Providencia N°111", "rep_correo": "secretariageneral.cl@telefonica.com", "rep_telefono": "226912020"}, {"rut": "76.389.986-1", "nombre": "SERVICIOS SANATORIO ALEMAN SPA", "direccion": "Avda. Pedro de Valdivia 801", "comuna": "Concepción", "correo": "administrativosu@sanatorioaleman.cl", "telefono": "56412796010", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Avda. Pedro de Valdivia 801", "rep_correo": "administrativosu@sanatorioaleman.cl", "rep_telefono": "56412796010"}, {"rut": "88.611.600-4", "nombre": "CLINICA SANATORIO ALEMAN", "direccion": "Avda. Pedro de Valdivia 801", "comuna": "Concepción", "correo": "administrativosu@sanatorioaleman.cl", "telefono": "412796207", "rep_nombre_completo": "Andrés Illanes Guzmán", "rep_nombres": "Andrés", "rep_ap_paterno": "Illanes", "rep_ap_materno": "Guzmán", "rep_rut": "7.107.215-0", "rep_direccion": "Avda. Pedro de Valdivia 801", "rep_correo": "administrativosu@sanatorioaleman.cl", "rep_telefono": "412796207"}, {"rut": "76.143.528-0", "nombre": "SERVICIOS DE TELECOMUNICACIONES OLITEL LIMITADA", "direccion": "Obispo Orrego 341", "comuna": "Ñuñoa", "correo": "", "telefono": "", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Obispo Orrego 341", "rep_correo": "", "rep_telefono": ""}, {"rut": "72.012.000-3", "nombre": "UNIVERSIDAD TECNOLÓGICA DE CHILE INACAP", "direccion": "Av. Vitacura 10151", "comuna": "Vitcura", "correo": "informaciones@inacap.cl", "telefono": "800 20 25 20", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Av. Vitacura 10151", "rep_correo": "informaciones@inacap.cl", "rep_telefono": "800 20 25 20"}, {"rut": "96.572.800-7", "nombre": "Isapre Banmédica S.A.", "direccion": "Apoquindo Nº 3600, 1º piso", "comuna": "Las Condes", "correo": "desafiliacion@banmedica.cl", "telefono": "600 600 3600", "rep_nombre_completo": "Aldo Gaggero Madrid", "rep_nombres": "Aldo", "rep_ap_paterno": "Gaggero", "rep_ap_materno": "Madrid", "rep_rut": "13.882.675-9", "rep_direccion": "Apoquindo Nº 3600, 1º piso", "rep_correo": "desafiliacion@banmedica.cl", "rep_telefono": "600 600 3600"}, {"rut": "77.601.648-9", "nombre": "AFC sociedad administradora de fondos de cesantia de chile", "direccion": "Huérfanos N° 770, piso 12, Santiago", "comuna": "Santiago", "correo": "seleccion@afc.cl", "telefono": "22 927 65 84", "rep_nombre_completo": "Angel Rebolledo Lemus", "rep_nombres": "Angel", "rep_ap_paterno": "Rebolledo", "rep_ap_materno": "Lemus", "rep_rut": "7.408.504-0", "rep_direccion": "Huérfanos N° 770, piso 12, Santiago", "rep_correo": "seleccion@afc.cl", "rep_telefono": "22 927 65 84"}, {"rut": "98.001.200-K", "nombre": "Administradora de Fondos de Pensiones Planvital S.A.", "direccion": "Apoquindo 3039, Las Condes, Santiago.", "comuna": "Las Condes", "correo": "infovital@planvital.cl", "telefono": "22 577 77 00", "rep_nombre_completo": "Andrea Battini", "rep_nombres": "Andrea", "rep_ap_paterno": "Battini", "rep_ap_materno": "", "rep_rut": "26.772.212-9", "rep_direccion": "Apoquindo 3039, Las Condes, Santiago.", "rep_correo": "infovital@planvital.cl", "rep_telefono": "22 577 77 00"}, {"rut": "76.762.250-3", "nombre": "Administradora de Fondos de Pensiones Modelo S.A.", "direccion": "Avda. del Valle Sur N° 614, oficina 101, Ciudad Empresarial, Huechuraba, Santiago.", "comuna": "HUECHURABA", "correo": "juzgadosciviles@afpmodelo.cl", "telefono": "22 828 72 00", "rep_nombre_completo": "Andres Enrique Flisfisch Camhi", "rep_nombres": "Andres Enrique", "rep_ap_paterno": "Flisfisch", "rep_ap_materno": "Camhi", "rep_rut": "13.831.062-0", "rep_direccion": "Avda. del Valle Sur N° 614, oficina 101, Ciudad Empresarial, Huechuraba, Santiago.", "rep_correo": "juzgadosciviles@afpmodelo.cl", "rep_telefono": "22 828 72 00"}, {"rut": "98.000.100-8", "nombre": "Administradora de Fondos de Pensiones Habitat S.A.", "direccion": "Av. Providencia N° 1909, Providencia, Santiago.", "comuna": "Providencia", "correo": "oficios.poderjudicial@planvital.cl", "telefono": "22 378 20 00", "rep_nombre_completo": "Alejandro Bezanilla Mena", "rep_nombres": "Alejandro", "rep_ap_paterno": "Bezanilla", "rep_ap_materno": "Mena", "rep_rut": "9.969.370-3", "rep_direccion": "Av. Providencia N° 1909, Providencia, Santiago.", "rep_correo": "oficios.poderjudicial@planvital.cl", "rep_telefono": "22 378 20 00"}, {"rut": "98.000.000-1", "nombre": "Administradora de Fondos de Pensiones Capital S.A.", "direccion": "Avda. Apoquindo N° 4820, Las Condes, Santiago.", "comuna": "Las Condes", "correo": "usc@afpcapital.cl", "telefono": "600 6600 900", "rep_nombre_completo": "Renzo Vercelli Baladrón", "rep_nombres": "Renzo", "rep_ap_paterno": "Vercelli", "rep_ap_materno": "Baladrón", "rep_rut": "10.931.888-4", "rep_direccion": "Avda. Apoquindo N° 4820, Las Condes, Santiago.", "rep_correo": "usc@afpcapital.cl", "rep_telefono": "600 6600 900"}, {"rut": "76.545.714-9", "nombre": "Inversiones y gestion de activos armony s.p.a (armony)", "direccion": "Estado 369", "comuna": "Santiago", "correo": "hola@armonychile.cl", "telefono": "225812700", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Estado 369", "rep_correo": "hola@armonychile.cl", "rep_telefono": "225812700"}, {"rut": "78.205.980-7", "nombre": "Instituto profesional los leones LTDA", "direccion": "Arturo Prat 269", "comuna": "Santiago", "correo": "mesadeayuda@ipleones.cl", "telefono": "", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "Arturo Prat 269", "rep_correo": "mesadeayuda@ipleones.cl", "rep_telefono": ""}, {"rut": "77.287.948-2", "nombre": "Mento S.p.A", "direccion": "Cerro El Plomo 5630 Oficina 1703", "comuna": "Las Condes", "correo": "hola@mento.cl", "telefono": "56968390938", "rep_nombre_completo": "Ian Hites Neef", "rep_nombres": "Ian", "rep_ap_paterno": "Hites", "rep_ap_materno": "Neef", "rep_rut": "18.932.169-4", "rep_direccion": "Cerro El Plomo 5630 Oficina 1703", "rep_correo": "hola@mento.cl", "rep_telefono": "56968390938"}, {"rut": "76.307.553-2", "nombre": "BK SPA", "direccion": "Apoquindo 3721, piso 15, Las Condes", "comuna": "Las Condes", "correo": "cobranzas@bksf.cl", "telefono": "22 925 8050", "rep_nombre_completo": "Paul Abogabir Méndez", "rep_nombres": "Paul", "rep_ap_paterno": "Abogabir", "rep_ap_materno": "Méndez", "rep_rut": "13.657.517-1", "rep_direccion": "Apoquindo 3721, piso 15, Las Condes", "rep_correo": "cobranzas@bksf.cl", "rep_telefono": "22 925 8050"}, {"rut": "76.310.061-8", "nombre": "SOLVENTA CREDITOS LIMITADA", "direccion": "ALONSO DE CORDOVA 5151 OF. 303", "comuna": "Las Condes", "correo": "notificaciones@servilogic.cl", "telefono": "600 288 8888", "rep_nombre_completo": "Carolina Pérez Echeverría", "rep_nombres": "Carolina", "rep_ap_paterno": "Pérez", "rep_ap_materno": "Echeverría", "rep_rut": "9.405.623-3", "rep_direccion": "ALONSO DE CORDOVA 5151 OF. 303", "rep_correo": "notificaciones@servilogic.cl", "rep_telefono": "600 288 8888"}, {"rut": "76.051.462-4", "nombre": "CENTRO DE ESTUDIO Y CAPACITACION SERBIMA LTDA", "direccion": "EJERCITO 207, Santiago", "comuna": "Santiago", "correo": "contacto@serbima.cl", "telefono": "600 737 2462", "rep_nombre_completo": "BERNARDO JORQUERA ROJAS", "rep_nombres": "BERNARDO", "rep_ap_paterno": "JORQUERA", "rep_ap_materno": "ROJAS", "rep_rut": "6.444.232-5", "rep_direccion": "EJERCITO 207, Santiago", "rep_correo": "contacto@serbima.cl", "rep_telefono": "600 737 2462"}, {"rut": "92.580.000-7", "nombre": "EMPRESA NACIONAL DE TELECOMUNICACIONES S.A. (ENTEL)", "direccion": "AV. COSTANERA SUR RIO MAPOCHO 2760 PISO 22 TORRE C", "comuna": "Las Condes", "correo": "", "telefono": "(2) 3600123", "rep_nombre_completo": "", "rep_nombres": "", "rep_ap_paterno": "", "rep_ap_materno": "", "rep_rut": "", "rep_direccion": "AV. COSTANERA SUR RIO MAPOCHO 2760 PISO 22 TORRE C", "rep_correo": "", "rep_telefono": "(2) 3600123"}, {"rut": "87.845.200-3", "nombre": "Instituto superior de artes y ciencias de la comunicacion S.A (IAAC)", "direccion": "Av. Salvador 1318", "comuna": "Providencia", "correo": "", "telefono": "(2) 6406000", "rep_nombre_completo": "LUIS SEBASTIÁN PAROT BECKER", "rep_nombres": "LUIS SEBASTIÁN", "rep_ap_paterno": "PAROT", "rep_ap_materno": "BECKER", "rep_rut": "7.012.169-7", "rep_direccion": "Av. Salvador 1318", "rep_correo": "", "rep_telefono": "(2) 6406000"}, {"rut": "76.360.627-9", "nombre": "Energy Fitness Clubs SpA.", "direccion": "Av. Américo Vespucio Norte 1561, Piso 2", "comuna": "Vitacura", "correo": "htorrico@energy.cl", "telefono": "(02) 26552300.", "rep_nombre_completo": "Jorge Reinaldo Newman Lahsen", "rep_nombres": "Jorge Reinaldo", "rep_ap_paterno": "Newman", "rep_ap_materno": "Lahsen", "rep_rut": "6.710.938-4", "rep_direccion": "Av. Américo Vespucio Norte 1561, Piso 2", "rep_correo": "htorrico@energy.cl", "rep_telefono": "(02) 26552300."}, {"rut": "76.242.774-5", "nombre": "Clínica Bupa Santiago", "direccion": "Cerro Colorado 5240, Piso 11", "comuna": "Las Condes", "correo": "pedro.montero@bupa.cl", "telefono": "2232405650", "rep_nombre_completo": "Pedro Montero Castañón", "rep_nombres": "Pedro", "rep_ap_paterno": "Montero", "rep_ap_materno": "Castañón", "rep_rut": "13.970.908-k", "rep_direccion": "Cerro Colorado 5240, Piso 11", "rep_correo": "pedro.montero@bupa.cl", "rep_telefono": "2232405650"}, {"rut": "76.697.501-1", "nombre": "Unidad Créditos S.A.", "direccion": "Apoquindo 3200, Piso 6", "comuna": "Las Condes", "correo": "contacto@unidadcreditos.cl", "telefono": "56226537709", "rep_nombre_completo": "JOSÉ EDUARDO BILBAO VACARI", "rep_nombres": "JOSÉ EDUARDO", "rep_ap_paterno": "BILBAO", "rep_ap_materno": "VACARI", "rep_rut": "8.760.881-6", "rep_direccion": "Apoquindo 3200, Piso 6", "rep_correo": "contacto@unidadcreditos.cl", "rep_telefono": "56226537709"}, {"rut": "97.011.000-3", "nombre": "Banco Internacional", "direccion": "Moneda 818", "comuna": "Santiago", "correo": "rmunoz@bancointernacional.cl", "telefono": "2 2989 71 49", "rep_nombre_completo": "Carlos Ibañez Quinteros", "rep_nombres": "Carlos", "rep_ap_paterno": "Ibañez", "rep_ap_materno": "Quinteros", "rep_rut": "9.009.705-9", "rep_direccion": "Moneda 818", "rep_correo": "rmunoz@bancointernacional.cl", "rep_telefono": "2 2989 71 49"}];
+
+function normRut(s){
+  return (s||'').toString().toUpperCase().replace(/[.\s]/g,'').trim();
+}
+function norm(s){
+  return (s||'').toString()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // quita tildes/diéresis
+    .toUpperCase().trim();
+}
+
+// distancia de edición (Levenshtein) entre dos strings
+function levenshtein(a, b){
+  const m = a.length, n = b.length;
+  if(m === 0) return n;
+  if(n === 0) return m;
+  const dp = new Array(n + 1);
+  for(let j = 0; j <= n; j++) dp[j] = j;
+  for(let i = 1; i <= m; i++){
+    let prev = dp[0];
+    dp[0] = i;
+    for(let j = 1; j <= n; j++){
+      const tmp = dp[j];
+      dp[j] = Math.min(
+        dp[j] + 1,        // borrar
+        dp[j-1] + 1,      // insertar
+        prev + (a[i-1] === b[j-1] ? 0 : 1) // sustituir
+      );
+      prev = tmp;
+    }
+  }
+  return dp[n];
+}
+
+// ¿el texto contiene algo parecido a la búsqueda, tolerando 1-2 letras de diferencia?
+function fuzzyIncludes(text, query){
+  if(!text || !query) return false;
+  if(text.includes(query)) return true;
+  const qLen = query.length;
+  if(qLen < 4) return false; // con búsquedas muy cortas no conviene ser tolerante (da falsos positivos)
+  const maxDist = qLen <= 6 ? 1 : 2;
+  for(let i = 0; i <= text.length - (qLen - maxDist); i++){
+    for(let len = qLen - maxDist; len <= qLen + maxDist; len++){
+      if(len <= 0 || i + len > text.length) continue;
+      const sub = text.substr(i, len);
+      if(levenshtein(sub, query) <= maxDist) return true;
+    }
+  }
+  return false;
+}
+
+let DATA = DATA_ORIGINAL.slice();
+
+const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTUkB9yaD__PAqMy6guo6zEBUxVZtJeNsSgI8XTARpewabt3T08Ji3DGMb1swy_Vw/pub?output=csv";
+
+const LS_SHEET_URL = 'ficha_acreedores_sheet_url_v1';
+const LS_SHEET_DATA = 'ficha_acreedores_sheet_data_v1';
+const LS_SHEET_TS = 'ficha_acreedores_sheet_ts_v1';
+
+const COLMAP = {
+  'rut': 'rut', 'nombre': 'nombre', 'direccion': 'direccion', 'dirección': 'direccion',
+  'comuna': 'comuna', 'correo': 'correo', 'telefono': 'telefono', 'teléfono': 'telefono',
+  'rep_nombre_completo': 'rep_nombre_completo', 'rep. nombre completo': 'rep_nombre_completo',
+  'rep_nombres': 'rep_nombres', 'rep. nombres': 'rep_nombres',
+  'rep_ap_paterno': 'rep_ap_paterno', 'rep. ap. paterno': 'rep_ap_paterno',
+  'rep_ap_materno': 'rep_ap_materno', 'rep. ap. materno': 'rep_ap_materno',
+  'rep_rut': 'rep_rut', 'rep. rut': 'rep_rut',
+  'rep_direccion': 'rep_direccion', 'rep. dirección': 'rep_direccion', 'rep. direccion': 'rep_direccion',
+  'rep_correo': 'rep_correo', 'rep. correo': 'rep_correo',
+  'rep_telefono': 'rep_telefono', 'rep. teléfono': 'rep_telefono', 'rep. telefono': 'rep_telefono',
+};
+
+function mapSheetRows(rows){
+  return rows.map(r => {
+    const out = {};
+    Object.keys(r).forEach(k => {
+      const key = COLMAP[k.toString().trim().toLowerCase()];
+      if(key) out[key] = (r[k] || '').toString().trim();
+    });
+    return out;
+  }).filter(r => r.rut || r.nombre);
+}
+
+function setSyncStatus(msg, cls){
+  const el = document.getElementById('syncStatus');
+  el.textContent = msg;
+  el.className = 'sync-status' + (cls ? ' ' + cls : '');
+}
+
+function updateSubtitulo(){
+  document.getElementById('subtitulo').textContent = DATA.length + ' registros cargados — busca por RUT o por nombre';
+}
+
+function loadFromSheet(url, persistUrl){
+  if(!url){ setSyncStatus('Pega primero el enlace CSV publicado.', 'err'); return; }
+  setSyncStatus('Cargando...', '');
+  Papa.parse(url, {
+    download: true,
+    header: true,
+    skipEmptyLines: true,
+    complete: function(results){
+      const mapped = mapSheetRows(results.data);
+      if(mapped.length === 0){
+        setSyncStatus('No se encontraron filas válidas en ese enlace. Verifica que esté publicado como CSV.', 'err');
+        return;
+      }
+      DATA = mapped;
+      updateSubtitulo();
+      buscar();
+      if(persistUrl){
+        localStorage.setItem(LS_SHEET_URL, url);
+        localStorage.setItem(LS_SHEET_DATA, JSON.stringify(mapped));
+        localStorage.setItem(LS_SHEET_TS, new Date().toISOString());
+      }
+      setSyncStatus('✓ ' + mapped.length + ' registros cargados desde Google Sheets (' + new Date().toLocaleString('es-CL') + ').', 'ok');
+    },
+    error: function(err){
+      setSyncStatus('No se pudo cargar el enlace. Revisa que esté publicado como CSV y que tengas conexión a internet.', 'err');
+    }
+  });
+}
+
+document.getElementById('syncBtn').addEventListener('click', () => {
+  const url = document.getElementById('sheetUrl').value.trim();
+  loadFromSheet(url, true);
+});
+document.getElementById('syncResetBtn').addEventListener('click', () => {
+  DATA = DATA_ORIGINAL.slice();
+  updateSubtitulo();
+  buscar();
+  localStorage.removeItem(LS_SHEET_URL);
+  localStorage.removeItem(LS_SHEET_DATA);
+  localStorage.removeItem(LS_SHEET_TS);
+  document.getElementById('sheetUrl').value = '';
+  setSyncStatus('Usando los datos originales del archivo (' + DATA_ORIGINAL.length + ' registros).', '');
+});
+
+// al abrir: si hay un enlace guardado, recargar automáticamente; si no, usar copia local guardada o el original
+(function initSync(){
+  // 1) Si el administrador (Caro) guardó un enlace propio en este navegador, ese manda.
+  // 2) Si no, se usa el enlace publicado por defecto, de forma automática y silenciosa.
+  const savedUrl = localStorage.getItem(LS_SHEET_URL);
+  const savedData = localStorage.getItem(LS_SHEET_DATA);
+  const savedTs = localStorage.getItem(LS_SHEET_TS);
+  const urlToUse = savedUrl || DEFAULT_SHEET_URL;
+
+  if(savedData){
+    try{
+      DATA = JSON.parse(savedData);
+    }catch(e){}
+  }
+  updateSubtitulo();
+
+  if(savedUrl){
+    document.getElementById('sheetUrl').value = savedUrl;
+  } else {
+    document.getElementById('sheetUrl').value = DEFAULT_SHEET_URL;
+  }
+
+  if(urlToUse){
+    loadFromSheet(urlToUse, true);
+  }
+})();
+
+document.getElementById('adminToggle').addEventListener('click', (e) => {
+  e.preventDefault();
+  const box = document.getElementById('syncBox');
+  box.style.display = (box.style.display === 'none') ? 'block' : 'none';
+  if(box.style.display === 'block') box.open = true;
+});
+
+const input = document.getElementById('busqueda');
+const matchList = document.getElementById('match-list');
+const noMatch = document.getElementById('no-match');
+const ficha = document.getElementById('ficha');
+
+function buscar(){
+  const q = input.value.trim();
+  ficha.classList.remove('show');
+  if(q.length < 3){
+    matchList.style.display = 'none';
+    noMatch.style.display = 'none';
+    return;
+  }
+  const qRut = normRut(q);
+  const qNombre = norm(q);
+
+  const matches = DATA.filter(d => {
+    return normRut(d.rut).includes(qRut) || fuzzyIncludes(norm(d.nombre), qNombre);
+  });
+
+  if(matches.length === 0){
+    matchList.style.display = 'none';
+    noMatch.style.display = 'block';
+    noMatch.textContent = '⚠ Sin coincidencias para "' + q + '".';
+    return;
+  }
+  noMatch.style.display = 'none';
+
+  if(matches.length === 1){
+    mostrarFicha(matches[0]);
+    matchList.style.display = 'none';
+    return;
+  }
+
+  matchList.style.display = 'block';
+  matchList.innerHTML = '';
+  matches.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'match-item';
+    div.innerHTML = `<div class="nombre">${escapeHtml(m.nombre)}</div><div class="rut">${escapeHtml(m.rut)}</div>`;
+    div.addEventListener('click', () => {
+      mostrarFicha(m);
+      matchList.style.display = 'none';
+      input.value = m.nombre;
+    });
+    matchList.appendChild(div);
+  });
+}
+
+function mostrarFicha(d){
+  document.getElementById('f-nombre').textContent = d.nombre || '—';
+  document.getElementById('f-rut').textContent = d.rut || '—';
+  document.getElementById('f-direccion').textContent = d.direccion || '—';
+  document.getElementById('f-comuna').textContent = d.comuna || '—';
+  document.getElementById('f-correo').textContent = d.correo || '—';
+  document.getElementById('f-telefono').textContent = d.telefono || '—';
+
+  document.getElementById('f-rep-nombres').textContent = d.rep_nombres || '—';
+  document.getElementById('f-rep-paterno').textContent = d.rep_ap_paterno || '—';
+  document.getElementById('f-rep-materno').textContent = d.rep_ap_materno || '—';
+  document.getElementById('f-rep-rut').textContent = d.rep_rut || '—';
+  document.getElementById('f-rep-direccion').textContent = d.rep_direccion || '—';
+  document.getElementById('f-rep-comuna').textContent = d.comuna || '—';
+  document.getElementById('f-rep-correo').textContent = d.rep_correo || '—';
+  document.getElementById('f-rep-telefono').textContent = d.rep_telefono || '—';
+  document.getElementById('f-rep-heredado').textContent = 'Dirección, comuna, correo y teléfono del representante se heredan de la empresa (el Excel no trae datos propios de contacto para el representante). Verifica nombres y apellidos: la separación es automática y puede requerir ajuste manual en apellidos compuestos.';
+
+  ficha.classList.add('show');
+}
+
+function escapeHtml(s){
+  return (s||'').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+input.addEventListener('input', buscar);
+
+document.addEventListener('click', async (e) => {
+  if(e.target.classList.contains('copy-btn')){
+    const id = e.target.dataset.copy;
+    const text = document.getElementById(id).textContent;
+    try{
+      await navigator.clipboard.writeText(text);
+      const original = e.target.textContent;
+      e.target.textContent = '✓';
+      e.target.classList.add('copied');
+      setTimeout(() => { e.target.textContent = original; e.target.classList.remove('copied'); }, 1200);
+    }catch(err){
+      alert('No se pudo copiar automáticamente. Selecciona el texto manualmente.');
+    }
+  }
+});
+</script>
+</body>
+</html>
